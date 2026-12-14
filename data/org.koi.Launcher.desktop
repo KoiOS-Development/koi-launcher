@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Launcher
+GenericName=Search
+Comment=Search apps, run commands, calculate
+Exec=koi-launcher
+Icon=org.xfce.appfinder
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=search;run;launcher;raycast;appfinder;

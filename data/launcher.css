@@ -1,0 +1,324 @@
+/* koi-launcher's look, loaded above the GTK theme. Colours come from
+ * the theme (@theme_*), so it follows Zinc / Bohurupi; the shapes follow
+ * shadcn's Command component (cmdk). Override anything in
+ * ~/.config/koi-launcher/gtk.css (reloads on save). Structure is in
+ * src/window.vala. */
+
+window.koi-launcher {
+  background-color: @theme_base_color;
+}
+
+window.koi-launcher.composited {
+  background-color: transparent;
+}
+
+.launcher {
+  background-color: @theme_base_color;
+  color: @theme_text_color;
+  border: 1px solid alpha(@theme_fg_color, 0.14);
+}
+
+/* Room for the shadow around a rounded frame. */
+window.composited .launcher {
+  margin: 28px;
+  border-radius: 3px;
+  box-shadow: 0 16px 40px alpha(black, 0.22), 0 2px 8px alpha(black, 0.08);
+}
+
+/* ---- search field ---- */
+
+.launcher .query-box {
+  padding-left: 18px;
+}
+
+.launcher .search-icon {
+  margin-right: 12px;
+  color: alpha(@theme_fg_color, 0.45);
+  -gtk-icon-transform: scale(1.25);
+}
+
+/* The entry's padding and font, so the label sits where text starts. */
+.launcher entry.query,
+.launcher .query-placeholder {
+  font-size: 17px;
+}
+
+.launcher .query-placeholder {
+  color: alpha(@theme_fg_color, 0.4);
+}
+
+.launcher entry.query {
+  min-height: 30px;
+  padding: 12px 18px 12px 0;
+  border: none;
+  border-radius: 3px 3px 0 0;
+  box-shadow: none;
+  outline: none;
+  background-color: transparent;
+  background-image: none;
+  color: @theme_text_color;
+}
+
+.launcher separator {
+  background-color: alpha(@theme_fg_color, 0.1);
+  min-height: 1px;
+  min-width: 1px;
+}
+
+/* ---- results ---- */
+
+.launcher scrolledwindow,
+.launcher viewport,
+.launcher list {
+  background-color: transparent;
+  border: none;
+}
+
+.launcher list.results {
+  padding: 4px 8px 8px;
+}
+
+.launcher .section {
+  padding: 10px 10px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: alpha(@theme_fg_color, 0.5);
+}
+
+.launcher list row.result {
+  padding: 7px 10px;
+  border-radius: 3px;
+  background-color: transparent;
+  color: @theme_text_color;
+  outline: none;
+  transition: background-color 80ms ease-out;
+}
+
+.launcher list row.result:hover {
+  background-color: alpha(@theme_fg_color, 0.04);
+}
+
+.launcher list row.result:selected {
+  background-color: alpha(@theme_fg_color, 0.08);
+}
+
+.launcher list row.result.confirm:selected {
+  background-color: alpha(@error_color, 0.14);
+}
+
+.launcher row label {
+  color: @theme_text_color;
+}
+
+.launcher row label.title {
+  font-weight: 500;
+}
+
+.launcher row label.subtitle,
+.launcher row label.accessory {
+  color: alpha(@theme_fg_color, 0.5);
+}
+
+.launcher row.calculator label.title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.launcher row label.accessory {
+  font-size: 12px;
+}
+
+.launcher .placeholder {
+  padding: 48px;
+  color: alpha(@theme_fg_color, 0.5);
+}
+
+/* ---- actions panel (Ctrl+K) ---- */
+
+/* The margin leaves room for the shadow: the revealer clips to it. */
+.launcher .actions-panel {
+  margin: 16px;
+  padding: 4px;
+  min-width: 300px;
+  border-radius: 3px;
+  border: 1px solid alpha(@theme_fg_color, 0.14);
+  background-color: @theme_base_color;
+  box-shadow: 0 4px 14px alpha(black, 0.14);
+}
+
+.launcher .actions-panel .section {
+  padding: 6px 8px 4px;
+}
+
+.launcher list.actions row {
+  padding: 6px 8px;
+  border-radius: 3px;
+  background-color: transparent;
+}
+
+.launcher list.actions row:selected {
+  background-color: alpha(@theme_fg_color, 0.08);
+}
+
+/* ---- footer ---- */
+
+.launcher .footer {
+  padding: 8px 12px 8px 18px;
+  border-top: 1px solid alpha(@theme_fg_color, 0.1);
+  border-radius: 0 0 3px 3px;
+  background-color: alpha(@theme_fg_color, 0.025);
+  font-size: 12px;
+  color: alpha(@theme_fg_color, 0.6);
+}
+
+.launcher .footer separator {
+  margin: 2px 4px;
+}
+
+.launcher .footer .hint.active > label:first-child {
+  color: @theme_text_color;
+}
+
+.launcher .footer .status.warning {
+  color: @error_color;
+  font-weight: 500;
+}
+
+.launcher .footer .status.error {
+  color: @error_color;
+}
+
+/* Key caps, like shadcn's <Kbd>. */
+.launcher label.key {
+  min-width: 10px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid alpha(@theme_fg_color, 0.14);
+  background-color: alpha(@theme_fg_color, 0.05);
+  font-size: 11px;
+  color: alpha(@theme_fg_color, 0.7);
+}
+
+/* ---- scopes ---- */
+
+.launcher .scope-pill {
+  margin-right: 10px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background-color: alpha(@theme_fg_color, 0.08);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ---- aliases and glyphs in rows ---- */
+
+.launcher row label.alias {
+  padding: 0 6px;
+  border-radius: 3px;
+  border: 1px solid alpha(@theme_fg_color, 0.18);
+  font-size: 11px;
+  color: alpha(@theme_fg_color, 0.7);
+}
+
+.launcher row label.glyph-icon {
+  font-size: 20px;
+}
+
+/* ---- forms ---- */
+
+.launcher .form {
+  padding: 20px 48px;
+}
+
+.launcher .form .field-label {
+  color: alpha(@theme_fg_color, 0.7);
+}
+
+.launcher .form entry {
+  min-height: 30px;
+  padding: 2px 10px;
+  border-radius: 3px;
+}
+
+.launcher .form entry.hotkey {
+  font-weight: 500;
+}
+
+.launcher .form-error {
+  margin-top: 12px;
+  color: @error_color;
+}
+
+/* ---- filter dropdown in the search bar ---- */
+
+.launcher combobox.filter {
+  margin-right: 12px;
+}
+
+.launcher combobox.filter button {
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 3px;
+  font-size: 13px;
+}
+
+/* ---- preview pane (clipboard, files, notes) ---- */
+
+.launcher .detail-preview {
+  padding: 16px 18px;
+}
+
+.launcher .detail-text {
+  font-size: 13px;
+  color: @theme_text_color;
+}
+
+.launcher .detail-text.monospace {
+  font-family: monospace;
+  font-size: 12px;
+}
+
+.launcher .detail .section {
+  padding: 10px 18px 4px;
+}
+
+.launcher .detail-info {
+  padding: 0 18px 12px;
+  font-size: 13px;
+}
+
+.launcher .detail-info > * {
+  padding: 5px 0;
+  border-bottom: 1px solid alpha(@theme_fg_color, 0.06);
+}
+
+.launcher .detail-info .info-key {
+  padding-right: 12px;
+  color: alpha(@theme_fg_color, 0.55);
+}
+
+/* ---- note windows ---- */
+
+window.koi-note textview.note,
+window.koi-note textview.note text {
+  background-color: @theme_base_color;
+  font-size: 14px;
+}
+
+/* Clipboard History button, bottom left. */
+.launcher .footer button.footer-button {
+  min-height: 0;
+  margin: -4px 4px -4px -10px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 3px;
+  box-shadow: none;
+  background: none;
+  color: alpha(@theme_fg_color, 0.7);
+  font-size: 12px;
+}
+
+.launcher .footer button.footer-button:hover {
+  background-color: alpha(@theme_fg_color, 0.07);
+  color: @theme_text_color;
+}
