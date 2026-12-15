@@ -42,5 +42,9 @@ executable('koi-launcher',
   c_args: ['-Wno-unused-parameter', '-DG_LOG_DOMAIN="koi-launcher"'],
   install: true)
 
-install_data('data/org.koi.Launcher.desktop',
+# The full path in Exec: GLib hides entries whose program isn't in PATH,
+# and a session's PATH often lacks ~/.local/bin.
+configure_file(input: 'data/org.koi.Launcher.desktop.in',
+  output: 'org.koi.Launcher.desktop',
+  configuration: {'BINDIR': get_option('prefix') / get_option('bindir')},
   install_dir: get_option('datadir') / 'applications')
