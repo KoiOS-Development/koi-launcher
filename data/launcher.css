@@ -2,14 +2,14 @@
  * the theme (@theme_*), so it follows Zinc / Bohurupi; the shapes follow
  * shadcn's Command component (cmdk). Override anything in
  * ~/.config/koi-launcher/gtk.css (reloads on save). Structure is in
- * src/window.vala. No corner radius here: they come from the GTK theme
- * (src/style.vala, load_radii). */
+ * src/window.c. No corner radius here: they come from the GTK theme
+ * (src/style.c, load_radii). */
 
 window.koi-launcher {
   background-color: @theme_base_color;
 }
 
-/* Three looks (src/window.vala, update_look):
+/* Three looks (src/window.c, update_look):
  *   no class    no compositor: a plain square window
  *   .composited a compositor without blur (xfwm4's): the frame draws its
  *               own shadow in a transparent margin

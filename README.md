@@ -3,7 +3,7 @@
 A keyboard-first launcher in the spirit of Raycast: one search field for
 apps, system commands, maths, links, shell commands, web searches,
 clipboard history, files and notes. It
-replaces xfce4-appfinder in Koi OS. Vala, GTK 3, meson.
+replaces xfce4-appfinder in Koi OS. C, GTK 3, meson.
 
 ## Build and install
 
@@ -32,7 +32,7 @@ for autostart, so the first toggle is instant.
 Debian 13 package names. All at once:
 
 ```sh
-sudo apt install valac meson ninja-build pkgconf gcc libgtk-3-dev libglib2.0-dev \
+sudo apt install meson ninja-build pkgconf gcc libgtk-3-dev libglib2.0-dev \
   libgtk-layer-shell-dev xdotool xfconf xfce4-session xfce4-terminal
 ```
 
@@ -40,10 +40,9 @@ To build:
 
 | Package | Why |
 | --- | --- |
-| `valac` | the Vala compiler (also brings the `posix` binding) |
 | `meson`, `ninja-build` | the build system and the tool it runs |
 | `pkgconf` | meson finds the libraries below through it |
-| `gcc` | compiles the C that valac writes |
+| `gcc` | the C compiler (`glib-compile-resources`, for the bundled CSS and symbols, comes with `libglib2.0-dev`) |
 | `libgtk-3-dev` | GTK 3, the toolkit (`gtk+-3.0`), and its X11 backend (`gdk-x11-3.0`) for the window properties the compositor reads |
 | `libglib2.0-dev` | GIO with its Unix parts (`gio-unix-2.0`): app list (`GDesktopAppInfo`), file monitors for File Search, D-Bus single instance |
 | `libgtk-layer-shell-dev` | `gtk-layer-shell-0`: on Wayland (niri, sway) the window is a layer-shell overlay with the keyboard |
@@ -183,33 +182,33 @@ and can have an alias or hotkey like any item. One Markdown file each in
 | Unix time | `unix`, `unix 1700000000` |
 
 Units: length, mass, volume, area, time, speed, data, temperature, energy,
-power, pressure, angle, frequency (`src/providers/units.vala`). No
+power, pressure, angle, frequency (`src/providers/units.c`). No
 currencies yet (they need online rates).
 
 ## Providers
 
-Each is a `Provider` (`src/item.vala`): `search()` for a query,
+Each is a `Provider` whose `ProviderClass` (`src/koi-launcher.h`) holds its functions: `search()` for a query,
 `browse()` for the empty query, `lookup()` to rebuild an item from its id
 for "Recent". A scope with `detail_view()` gets a narrow list and a
-preview pane (`Item.detail` builds a `DetailView`, `src/detail.vala`);
+preview pane (`Item.detail` builds one with `detail_view_new()`, `src/detail.c`);
 `filters()` adds a dropdown to the search bar.
 
 | Provider | Query | Results |
 |---|---|---|
-| `calculator.vala` (+ `units.vala`, `dates.vala`) | maths, units, dates (see above) | answer; copy it |
-| `emoji.vala` | `:name`; the Emoji & Symbols scope | copy, paste, copy name or code point |
-| `clipboard.vala` | "Clipboard History" scope (type filter, preview) | paste, copy, open, pin, delete |
-| `files.vala` | "Search Files" scope (kind filter, preview) | open, show in folder, copy path or file, trash |
-| `notes.vala` | note titles; "Create Note"; "Search Notes" scope | open, copy text, delete |
-| `quicklinks.vala` | name, or alias + argument | open, copy, edit, delete; Create Quicklink |
-| `shell.vala` | `> command` | run it, run in a terminal, copy |
-| `web.vala` | `debian.org`, `https://...`; anything | open link; search with the default browser (Firefox family: `--search`, so its own engine; others: a Google URL; Xfce's "Web Browser" is resolved through `helpers.rc`), Wikipedia |
-| `system.vala` | lock, log out, suspend, restart, shut down (and synonyms) | via Xfce in an Xfce session, else logind (niri: `niri msg action quit`) |
-| `apps.vala` | app name, generic name, keywords, executable | open, desktop actions ("New Window"), show in file manager, copy .desktop path |
+| `calculator.c` (+ `units.c`, `dates.c`) | maths, units, dates (see above) | answer; copy it |
+| `emoji.c` | `:name`; the Emoji & Symbols scope | copy, paste, copy name or code point |
+| `clipboard.c` | "Clipboard History" scope (type filter, preview) | paste, copy, open, pin, delete |
+| `files.c` | "Search Files" scope (kind filter, preview) | open, show in folder, copy path or file, trash |
+| `notes.c` | note titles; "Create Note"; "Search Notes" scope | open, copy text, delete |
+| `quicklinks.c` | name, or alias + argument | open, copy, edit, delete; Create Quicklink |
+| `shell.c` | `> command` | run it, run in a terminal, copy |
+| `web.c` | `debian.org`, `https://...`; anything | open link; search with the default browser (Firefox family: `--search`, so its own engine; others: a Google URL; Xfce's "Web Browser" is resolved through `helpers.rc`), Wikipedia |
+| `system.c` | lock, log out, suspend, restart, shut down (and synonyms) | via Xfce in an Xfce session, else logind (niri: `niri msg action quit`) |
+| `apps.c` | app name, generic name, keywords, executable | open, desktop actions ("New Window"), show in file manager, copy .desktop path |
 
-Ranking: `src/fuzzy.vala` scores exact > prefix > word prefix > substring
+Ranking: `src/fuzzy.c` scores exact > prefix > word prefix > substring
 > subsequence ("vsc" for Visual Studio Code); history adds up to 0.3
-(`src/history.vala`, `$XDG_DATA_HOME/koi-launcher/history.ini`). Results
+(`src/history.c`, `$XDG_DATA_HOME/koi-launcher/history.ini`). Results
 below 40% of the best match are dropped. Order is by group: TOP
 (calculator, link, shell) above "Results" above the web fallbacks.
 
@@ -217,9 +216,9 @@ below 40% of the best match are dropped. Order is by group: TOP
 
 `data/launcher.css`, above the GTK theme, colours from `@theme_*` so it
 follows Zinc and Bohurupi. Override in `~/.config/koi-launcher/gtk.css`
-(reloaded on save). The widget tree is at the top of `src/window.vala`.
+(reloaded on save). The widget tree is at the top of `src/window.c`.
 
-No corner radius is written in `launcher.css`: `src/style.vala` reads
+No corner radius is written in `launcher.css`: `src/style.c` reads
 them from the active GTK theme and adds them as a layer between the two
 (redone when the theme changes). The frame and the actions panel float
 like a popover, so they take the theme's popover radius; rows, key caps,
@@ -230,7 +229,7 @@ picom rounds the blur and shadow to (`_KOI_CORNER_RADIUS`).
 GTK 3 hides an entry's placeholder while it has focus, so the placeholder
 is a label laid over the entry (`.query-placeholder`).
 
-Three looks, picked by `update_look()` in `src/window.vala` and switched
+Three looks, picked by `update_look()` in `src/window.c` and switched
 live when a compositor starts or stops:
 
 - no compositor: a plain square window;

@@ -1,0 +1,79 @@
+/* What was used, how often and when: ranks results ("frecency") and fills
+ * the "Recent" section. Stored in $XDG_DATA_HOME/koi-launcher/history.ini,
+ * one group per item id. */
+#include <math.h>
+#include <glib/gstdio.h>
+#include "koi-launcher.h"
+
+struct _History {
+    GKeyFile *file;
+    gchar *path;
+};
+
+History *
+history_new (void)
+{
+    History *h = g_new0 (History, 1);
+    h->file = g_key_file_new ();
+    h->path = g_build_filename (g_get_user_data_dir (), "koi-launcher", "history.ini", NULL);
+    /* First run: nothing there. */
+    g_key_file_load_from_file (h->file, h->path, G_KEY_FILE_NONE, NULL);
+    return h;
+}
+
+static int
+count (History *h, const gchar *id)
+{
+    return g_key_file_get_integer (h->file, id, "count", NULL);
+}
+
+void
+history_used (History *h, const gchar *id)
+{
+    g_key_file_set_integer (h->file, id, "count", count (h, id) + 1);
+    g_key_file_set_int64 (h->file, id, "last", g_get_real_time () / 1000000);
+    gchar *dir = g_path_get_dirname (h->path);
+    g_mkdir_with_parents (dir, 0755);
+    g_free (dir);
+    GError *error = NULL;
+    if (!g_key_file_save_to_file (h->file, h->path, &error)) {
+        g_warning ("can't save %s: %s", h->path, error->message);
+        g_error_free (error);
+    }
+}
+
+double
+history_boost (History *h, const gchar *id)
+{
+    if (!g_key_file_has_group (h->file, id))
+        return 0;
+    gint64 last = g_key_file_get_int64 (h->file, id, "last", NULL);
+    double days = (g_get_real_time () / 1000000 - last) / 86400.0;
+    double uses = MIN (1.0, log2 (1 + count (h, id)) / 4.0);
+    return uses / (1 + days / 14.0);
+}
+
+static gint
+by_boost (gconstpointer a, gconstpointer b, gpointer h)
+{
+    double d = history_boost (h, *(const gchar *const *) b) - history_boost (h, *(const gchar *const *) a);
+    return d > 0 ? 1 : (d < 0 ? -1 : 0);
+}
+
+gchar **
+history_recent (History *h, int n, const gchar *only, const gchar *skip)
+{
+    gchar **groups = g_key_file_get_groups (h->file, NULL);
+    GPtrArray *ids = g_ptr_array_new ();
+    for (gchar **id = groups; *id != NULL; id++)
+        if ((only == NULL || g_str_has_prefix (*id, only)) && (skip == NULL || !g_str_has_prefix (*id, skip)))
+            g_ptr_array_add (ids, *id);
+    g_ptr_array_sort_with_data (ids, by_boost, h);
+    GPtrArray *result = g_ptr_array_new ();
+    for (guint i = 0; i < ids->len && (int) i < n; i++)
+        g_ptr_array_add (result, g_strdup (g_ptr_array_index (ids, i)));
+    g_ptr_array_add (result, NULL);
+    g_ptr_array_unref (ids);
+    g_strfreev (groups);
+    return (gchar **) g_ptr_array_free (result, FALSE);
+}
