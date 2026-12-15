@@ -2,13 +2,22 @@
  * the theme (@theme_*), so it follows Zinc / Bohurupi; the shapes follow
  * shadcn's Command component (cmdk). Override anything in
  * ~/.config/koi-launcher/gtk.css (reloads on save). Structure is in
- * src/window.vala. */
+ * src/window.vala. No corner radius here: they come from the GTK theme
+ * (src/style.vala, load_radii). */
 
 window.koi-launcher {
   background-color: @theme_base_color;
 }
 
-window.koi-launcher.composited {
+/* Three looks (src/window.vala, update_look):
+ *   no class    no compositor: a plain square window
+ *   .composited a compositor without blur (xfwm4's): the frame draws its
+ *               own shadow in a transparent margin
+ *   .frosted    koi-compositor's picom: no margin, a see-through frame;
+ *               picom blurs behind it and draws the shadow, rounded to
+ *               the frame's radius (the window tells it, _KOI_*) */
+window.koi-launcher.composited,
+window.koi-launcher.frosted {
   background-color: transparent;
 }
 
@@ -21,8 +30,11 @@ window.koi-launcher.composited {
 /* Room for the shadow around a rounded frame. */
 window.composited .launcher {
   margin: 28px;
-  border-radius: 3px;
   box-shadow: 0 16px 40px alpha(black, 0.22), 0 2px 8px alpha(black, 0.08);
+}
+
+window.frosted .launcher {
+  background-color: alpha(@theme_base_color, 0.78);
 }
 
 /* ---- search field ---- */
@@ -51,7 +63,6 @@ window.composited .launcher {
   min-height: 30px;
   padding: 12px 18px 12px 0;
   border: none;
-  border-radius: 3px 3px 0 0;
   box-shadow: none;
   outline: none;
   background-color: transparent;
@@ -87,7 +98,6 @@ window.composited .launcher {
 
 .launcher list row.result {
   padding: 7px 10px;
-  border-radius: 3px;
   background-color: transparent;
   color: @theme_text_color;
   outline: none;
@@ -140,7 +150,6 @@ window.composited .launcher {
   margin: 16px;
   padding: 4px;
   min-width: 300px;
-  border-radius: 3px;
   border: 1px solid alpha(@theme_fg_color, 0.14);
   background-color: @theme_base_color;
   box-shadow: 0 4px 14px alpha(black, 0.14);
@@ -152,7 +161,6 @@ window.composited .launcher {
 
 .launcher list.actions row {
   padding: 6px 8px;
-  border-radius: 3px;
   background-color: transparent;
 }
 
@@ -165,7 +173,6 @@ window.composited .launcher {
 .launcher .footer {
   padding: 8px 12px 8px 18px;
   border-top: 1px solid alpha(@theme_fg_color, 0.1);
-  border-radius: 0 0 3px 3px;
   background-color: alpha(@theme_fg_color, 0.025);
   font-size: 12px;
   color: alpha(@theme_fg_color, 0.6);
@@ -192,7 +199,6 @@ window.composited .launcher {
 .launcher label.key {
   min-width: 10px;
   padding: 0 5px;
-  border-radius: 3px;
   border: 1px solid alpha(@theme_fg_color, 0.14);
   background-color: alpha(@theme_fg_color, 0.05);
   font-size: 11px;
@@ -204,7 +210,6 @@ window.composited .launcher {
 .launcher .scope-pill {
   margin-right: 10px;
   padding: 2px 8px;
-  border-radius: 3px;
   background-color: alpha(@theme_fg_color, 0.08);
   font-size: 13px;
   font-weight: 500;
@@ -214,7 +219,6 @@ window.composited .launcher {
 
 .launcher row label.alias {
   padding: 0 6px;
-  border-radius: 3px;
   border: 1px solid alpha(@theme_fg_color, 0.18);
   font-size: 11px;
   color: alpha(@theme_fg_color, 0.7);
@@ -237,7 +241,6 @@ window.composited .launcher {
 .launcher .form entry {
   min-height: 30px;
   padding: 2px 10px;
-  border-radius: 3px;
 }
 
 .launcher .form entry.hotkey {
@@ -258,7 +261,6 @@ window.composited .launcher {
 .launcher combobox.filter button {
   min-height: 26px;
   padding: 0 8px;
-  border-radius: 3px;
   font-size: 13px;
 }
 
@@ -311,7 +313,6 @@ window.koi-note textview.note text {
   margin: -4px 4px -4px -10px;
   padding: 3px 8px;
   border: none;
-  border-radius: 3px;
   box-shadow: none;
   background: none;
   color: alpha(@theme_fg_color, 0.7);

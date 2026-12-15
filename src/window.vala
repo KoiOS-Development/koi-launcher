@@ -230,14 +230,6 @@ public class LauncherWindow : Gtk.Window {
         set_keep_above (true);
         get_style_context ().add_class ("koi-launcher");
 
-        /* Transparent around the rounded frame, if something composites. */
-        var screen = get_screen ();
-        var visual = screen.get_rgba_visual ();
-        if (visual != null && screen.is_composited ()) {
-            set_visual (visual);
-            get_style_context ().add_class ("composited");
-        }
-
         layer_shell = GtkLayerShell.is_supported ();
         if (layer_shell) {
             GtkLayerShell.init_for_window (this);
@@ -261,6 +253,24 @@ public class LauncherWindow : Gtk.Window {
         providers.add (new AppsProvider ());
 
         build ();
+
+        /* Transparent around the rounded frame, if something composites;
+         * picked again when a compositor starts or stops. */
+        update_look ();
+        realize.connect (mark_effects);
+        /* A new theme can bring a new radius: tell the compositor. */
+        frame.style_updated.connect (() => {
+            if (get_realized ())
+                mark_effects ();
+        });
+        get_screen ().composited_changed.connect (() => {
+            /* koi-compositor's picom may write its pid a moment after it
+             * takes the screen. */
+            Timeout.add (500, () => {
+                restyle ();
+                return Source.REMOVE;
+            });
+        });
 
         add_events (Gdk.EventMask.BUTTON_PRESS_MASK);
         key_press_event.connect (on_key);
@@ -496,6 +506,98 @@ public class LauncherWindow : Gtk.Window {
         return footer;
     }
 
+    /* ---- look: solid, own shadow or frosted (see launcher.css) ---- */
+
+    private bool composited = false;
+    private bool frosted = false;
+
+    private void update_look () {
+        var screen = get_screen ();
+        var rgba = screen.get_rgba_visual ();
+        composited = rgba != null && screen.is_composited ();
+        /* Frosted only where koi-compositor's picom honours _KOI_EFFECTS;
+         * layer-shell (Wayland) keeps the frame's own shadow. */
+        frosted = composited && !layer_shell && koi_compositor_running ();
+        set_visual (composited ? rgba : screen.get_system_visual ());
+        var ctx = get_style_context ();
+        if (composited && !frosted)
+            ctx.add_class ("composited");
+        else
+            ctx.remove_class ("composited");
+        if (frosted)
+            ctx.add_class ("frosted");
+        else
+            ctx.remove_class ("frosted");
+    }
+
+    private bool look_is_stale () {
+        var screen = get_screen ();
+        var now_composited = screen.get_rgba_visual () != null && screen.is_composited ();
+        var now_frosted = now_composited && !layer_shell && koi_compositor_running ();
+        return now_composited != composited || now_frosted != frosted;
+    }
+
+    /* A new visual needs a new X window: unrealize while hidden. */
+    private void restyle () {
+        if (!look_is_stale () || layer_shell)
+            return;
+        var was_visible = visible;
+        if (was_visible)
+            hide_launcher ();
+        if (get_realized ())
+            unrealize ();
+        update_look ();
+        if (was_visible)
+            show_launcher ();
+    }
+
+    /* Is picom running from koi-compositor? Its pid file names it. */
+    private static bool koi_compositor_running () {
+        var path = Path.build_filename (Environment.get_user_runtime_dir (), "koi-compositor.pid");
+        try {
+            string pid, comm;
+            if (!FileUtils.get_contents (path, out pid))
+                return false;
+            FileUtils.get_contents ("/proc/%s/comm".printf (pid.strip ()), out comm);
+            return comm.strip () == "picom";
+        } catch (Error e) {
+            return false;
+        }
+    }
+
+    /* Tells the compositor about the frame (X11 only):
+     *  frosted: _KOI_EFFECTS = 1 (blur + shadow) and _KOI_CORNER_RADIUS,
+     *    the frame's own radius, so picom rounds them to match;
+     *  own shadow: _GTK_FRAME_EXTENTS = the margin, so compositors leave
+     *    the transparent margin alone (no box shadow or blur around it). */
+    private void mark_effects () {
+        var win = get_window () as Gdk.X11.Window;
+        if (win == null)
+            return;
+        var ctx = frame.get_style_context ();
+        if (frosted) {
+            var radius = ctx.get_property ("border-radius", ctx.get_state ());
+            set_cardinals (win, "_KOI_EFFECTS", { 1 });
+            set_cardinals (win, "_KOI_CORNER_RADIUS", { (ulong) radius.get_int () });
+        } else {
+            Gdk.property_delete (win, Gdk.Atom.intern ("_KOI_EFFECTS", false));
+            Gdk.property_delete (win, Gdk.Atom.intern ("_KOI_CORNER_RADIUS", false));
+        }
+        if (composited && !frosted) {
+            var m = ctx.get_margin (ctx.get_state ());
+            set_cardinals (win, "_GTK_FRAME_EXTENTS",
+                           { (ulong) m.left, (ulong) m.right, (ulong) m.top, (ulong) m.bottom });
+        } else {
+            Gdk.property_delete (win, Gdk.Atom.intern ("_GTK_FRAME_EXTENTS", false));
+        }
+    }
+
+    /* Format-32 properties are C longs on the client side. */
+    private static void set_cardinals (Gdk.Window win, string name, ulong[] values) {
+        Gdk.property_change (win, Gdk.Atom.intern (name, false), Gdk.Atom.intern ("CARDINAL", false),
+                             32, Gdk.PropMode.REPLACE, (uint8[]) values, values.length);
+    }
+
     /* ---- showing ---- */
 
     public void toggle () {
@@ -506,6 +608,8 @@ public class LauncherWindow : Gtk.Window {
     }
 
     public void show_launcher () {
+        if (look_is_stale ())
+            restyle ();
         config.reload ();
         for (int p = 0; p < providers.length; p++)
             providers[p].reload ();

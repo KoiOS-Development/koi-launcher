@@ -13,10 +13,7 @@ meson compile -C build              # build/koi-launcher
 meson install -C build              # bin/koi-launcher, share/applications/org.koi.Launcher.desktop
 ```
 
-It needs valac, GTK 3 (with its X11 backend), GIO and gtk-layer-shell
-(Debian: `valac libgtk-3-dev libgtk-layer-shell-dev`). At run time it
-uses xdotool (pasting), xfce4-terminal, xfconf-query (hotkeys),
-xfce4-session-logout and xflock4, or loginctl outside Xfce.
+See [Dependencies](#dependencies) for what to install first.
 
 It also runs natively on Wayland compositors with layer-shell (niri, sway,
 ...), as an overlay with exclusive keyboard, e.g. in niri's config:
@@ -29,6 +26,44 @@ The Xephyr preview, the dependency checker and the generator of
 One instance per session (`org.koi.Launcher` on D-Bus): running the
 command again shows or hides the window. `--background` starts it hidden,
 for autostart, so the first toggle is instant.
+
+## Dependencies
+
+Debian 13 package names. All at once:
+
+```sh
+sudo apt install valac meson ninja-build pkgconf gcc libgtk-3-dev libglib2.0-dev \
+  libgtk-layer-shell-dev xdotool xfconf xfce4-session xfce4-terminal
+```
+
+To build:
+
+| Package | Why |
+| --- | --- |
+| `valac` | the Vala compiler (also brings the `posix` binding) |
+| `meson`, `ninja-build` | the build system and the tool it runs |
+| `pkgconf` | meson finds the libraries below through it |
+| `gcc` | compiles the C that valac writes |
+| `libgtk-3-dev` | GTK 3, the toolkit (`gtk+-3.0`), and its X11 backend (`gdk-x11-3.0`) for the window properties the compositor reads |
+| `libglib2.0-dev` | GIO with its Unix parts (`gio-unix-2.0`): app list (`GDesktopAppInfo`), file monitors for File Search, D-Bus single instance |
+| `libgtk-layer-shell-dev` | `gtk-layer-shell-0`: on Wayland (niri, sway) the window is a layer-shell overlay with the keyboard |
+
+To run (the build's libraries come with their runtime packages, e.g.
+`libgtk-layer-shell0`):
+
+| Package | Program | Why |
+| --- | --- | --- |
+| `xdotool` | `xdotool` | Clipboard History and Emoji paste into the previous window (Ctrl+V); without it they only copy |
+| `xfconf` | `xfconf-query` | aliases' hotkeys are Xfce keyboard shortcuts, written with it |
+| `xfce4-session` | `xfce4-session-logout`, `xflock4` | Log Out, Suspend, Restart, Shut Down and Lock in Xfce |
+| `xfce4-terminal` | `xfce4-terminal` | Shell commands and "Open in Terminal" (else `x-terminal-emulator`) |
+| `systemd` | `loginctl`, `systemctl` | the same system commands outside Xfce (niri, sway) |
+
+Optional:
+
+| Package | Why |
+| --- | --- |
+| `picom` (with [koi-compositor](../koi-compositor)) | the frosted, blurred window; without a compositor the window is opaque |
 
 ## Using it
 
@@ -184,8 +219,28 @@ below 40% of the best match are dropped. Order is by group: TOP
 follows Zinc and Bohurupi. Override in `~/.config/koi-launcher/gtk.css`
 (reloaded on save). The widget tree is at the top of `src/window.vala`.
 
+No corner radius is written in `launcher.css`: `src/style.vala` reads
+them from the active GTK theme and adds them as a layer between the two
+(redone when the theme changes). The frame and the actions panel float
+like a popover, so they take the theme's popover radius; rows, key caps,
+pills and fields take its button radius. A theme without either gets
+square corners. Under koi-compositor the frame's radius is also what
+picom rounds the blur and shadow to (`_KOI_CORNER_RADIUS`).
+
 GTK 3 hides an entry's placeholder while it has focus, so the placeholder
 is a label laid over the entry (`.query-placeholder`).
+
+Three looks, picked by `update_look()` in `src/window.vala` and switched
+live when a compositor starts or stops:
+
+- no compositor: a plain square window;
+- a compositor without blur (xfwm4's, or Wayland): `.composited`, the
+  frame draws its own shadow in a transparent margin, declared as
+  `_GTK_FRAME_EXTENTS` so compositors leave the margin alone;
+- koi-compositor's picom: `.frosted`, a see-through frame with no margin;
+  the window sets `_KOI_EFFECTS` and `_KOI_CORNER_RADIUS` (the frame's CSS
+  radius) and picom blurs behind it and draws the shadow
+  (`tool/koi-compositor`, Blur → Launcher).
 
 ## Next
 
