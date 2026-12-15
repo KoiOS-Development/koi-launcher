@@ -10,7 +10,7 @@ replaces xfce4-appfinder in Koi OS. C, GTK 3, meson.
 ```sh
 meson setup build --prefix ~/.local
 meson compile -C build              # build/koi-launcher
-meson install -C build              # bin/koi-launcher, share/applications/org.koi.Launcher.desktop
+meson install -C build              # bin/koi-launcher, the .desktop file, the hicolor app icon
 ```
 
 See [Dependencies](#dependencies) for what to install first.

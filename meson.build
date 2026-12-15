@@ -48,3 +48,8 @@ configure_file(input: 'data/org.koi.Launcher.desktop.in',
   output: 'org.koi.Launcher.desktop',
   configuration: {'BINDIR': get_option('prefix') / get_option('bindir')},
   install_dir: get_option('datadir') / 'applications')
+
+# The app icon: dark is the default; the light one is installed beside it
+# for a desktop file or theme that wants it.
+install_data('data/org.koi.Launcher.svg', 'data/org.koi.Launcher-light.svg',
+  install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps')
