@@ -321,10 +321,15 @@ calc_evaluate (const gchar *text, double *value, gboolean need_operator)
     return (parser.operated || !need_operator) && isfinite (v);
 }
 
+/* Below 2^53 a double holds every whole number exactly; from there on
+ * neighbouring integers share a double (2^53 + 1 == 2^53). */
+#define EXACT_INTEGER_LIMIT 9007199254740992.0
+
+/* Whole numbers in full while they are exact, else 12 significant digits. */
 gchar *
 calc_format (double v)
 {
-    if (v == floor (v) && fabs (v) < 1e15)
+    if (v == floor (v) && fabs (v) < EXACT_INTEGER_LIMIT)
         return g_strdup_printf ("%.0f", v == 0 ? 0 : v);
     gchar buffer[G_ASCII_DTOSTR_BUF_SIZE];
     return g_strdup (g_ascii_formatd (buffer, sizeof buffer, "%.12g", v));
