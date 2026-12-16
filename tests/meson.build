@@ -19,3 +19,13 @@ desktop_file_validate = find_program('desktop-file-validate', required: false)
 if desktop_file_validate.found()
   test('desktop-file', desktop_file_validate, args: [desktop_file])
 endif
+
+# --version prints the version from meson.build, without a display or D-Bus
+test(
+  'version',
+  find_program('sh'),
+  args: [
+    '-c', '"$1" --version | head -1 | grep -qx "koi-launcher $2"',
+    'sh', koi_launcher, meson.project_version(),
+  ],
+)

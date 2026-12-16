@@ -1,6 +1,7 @@
 /* koi-launcher: a keyboard-first launcher in the spirit of Raycast.
  * One instance per session: running it again shows or hides the window,
  * so bind the plain command to a key. See README.md. */
+#include "config.h"
 #include "koi-launcher.h"
 
 static gboolean start_hidden = FALSE;
@@ -21,6 +22,15 @@ run_item (GSimpleAction *action, GVariant *parameter, gpointer app)
 static gint
 handle_local_options (GApplication *app, GVariantDict *options, gpointer unused)
 {
+    /* Before registering: works whether or not an instance is running. */
+    if (g_variant_dict_contains (options, "version")) {
+        g_print ("koi-launcher %s\n\n"
+                 "Copyright (c) 2026\n"
+                 "\tThe Koi OS developers.\n\n"
+                 "Please report bugs to <https://github.com/KoiOS-Development/koi-launcher/issues>.\n",
+                 PACKAGE_VERSION);
+        return 0;
+    }
     GVariant *run = g_variant_dict_lookup_value (options, "run", G_VARIANT_TYPE_STRING);
     if (!g_variant_dict_contains (options, "background") && run == NULL)
         return -1;
@@ -72,6 +82,8 @@ main (int argc, char **argv)
     GtkApplication *app = gtk_application_new ("org.koi.Launcher", G_APPLICATION_DEFAULT_FLAGS);
     g_application_add_main_option (G_APPLICATION (app), "background", 'b', G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
                                    "Start hidden (for autostart), so the first toggle is instant", NULL);
+    g_application_add_main_option (G_APPLICATION (app), "version", 'V', G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
+                                   "Print version information and exit", NULL);
     g_application_add_main_option (G_APPLICATION (app), "run", 'r', G_OPTION_FLAG_NONE, G_OPTION_ARG_STRING,
                                    "Run an item's main action by id (what hotkeys call)", "ID");
     GSimpleAction *run = g_simple_action_new ("run-item", G_VARIANT_TYPE_STRING);
