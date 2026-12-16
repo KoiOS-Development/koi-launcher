@@ -33,6 +33,10 @@ install_data(
   install_dir: datadir / 'metainfo',
 )
 
+# Debian Policy 12.1: every program has a man page
+man_page = files('koi-launcher.1')
+install_man(man_page)
+
 # The app icon: dark is the default; the light one is installed beside it
 # for a desktop file or theme that wants it.
 install_data(

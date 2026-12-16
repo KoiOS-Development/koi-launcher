@@ -1,0 +1,210 @@
+.TH KOI-LAUNCHER 1 "December 2026" "koi-launcher 0.1.0" "User Commands"
+.SH NAME
+koi-launcher \- search apps, run commands and calculate from the keyboard
+.SH SYNOPSIS
+.B koi-launcher
+.RB [ \-b ]
+.RB [ \-r
+.IR ID ]
+.br
+.B koi-launcher
+.B \-V
+.SH DESCRIPTION
+.B koi-launcher
+is a keyboard-first launcher for Xfce: one search field for apps, system
+commands, maths, unit and date conversions, links, shell commands, web
+searches, clipboard history, files and notes.
+.PP
+It runs once per session, as the D-Bus service
+.BR org.koi.Launcher .
+Running the command again shows or hides the window, so bind the plain
+command to a key.
+Started with
+.BR \-\-background ,
+usually from the autostart entry, it waits hidden, so the first toggle is
+instant and Clipboard History records the whole session.
+.PP
+On X11 the window hides when it loses focus.
+On Wayland compositors with layer-shell it opens as an overlay with
+exclusive keyboard focus.
+.SH OPTIONS
+.TP
+.BR \-b ", " \-\-background
+Start hidden.
+If the launcher is already running, do nothing.
+.TP
+.BR \-r ", " \-\-run=\fIID\fR
+Run the main action of the item with this
+.IR ID ,
+in the running launcher if there is one, without showing the window
+unless the action opens it.
+This is what hotkeys set with
+.B Set Hotkey
+run.
+See
+.BR "ITEM IDS" .
+.TP
+.BR \-V ", " \-\-version
+Print the version and exit.
+.TP
+.BR \-h ", " \-\-help
+Show the options and exit.
+.TP
+.BI \-\-display= DISPLAY
+Use this X display.
+.PP
+The standard GTK and GApplication options are also accepted; see
+.BR \-\-help\-all .
+.SH KEYS
+.TP
+.B Up, Down, Ctrl+N, Ctrl+P, Ctrl+J, Page Up, Page Down
+Move the selection.
+.TP
+.B Enter
+Run the selected item's main action, shown in the footer.
+.B Log Out, Restart
+and
+.B Shut Down
+ask for a second Enter.
+.TP
+.B Ctrl+Enter
+Run the second action.
+.TP
+.B Ctrl+K
+Show all the actions of the selected item, including
+.B Set Alias
+and
+.BR "Set Hotkey" .
+.TP
+.B Ctrl+Shift+C
+Copy the item's path, command or link, where it has one.
+.TP
+.B Ctrl+F, Ctrl+Shift+F
+Next or previous filter, in Clipboard History and Search Files.
+.TP
+.B Ctrl+Shift+V
+Open Clipboard History.
+.TP
+.B Escape
+Close the actions panel, then clear the query, then hide the window.
+.SH QUERIES
+With an empty query the launcher lists the items used most and most
+recently.
+Apps are found by name, generic name, keywords or executable, by word
+prefix or by initials (\(lqvsc\(rq for Visual Studio Code).
+Besides apps:
+.TP
+.B 2^10/4 + sqrt(16)
+Arithmetic, with functions such as
+.BR sqrt ,
+.BR sin ,
+.B ln
+and the constants
+.BR pi ,
+.B e
+and
+.BR tau .
+.TP
+.B 5 km in mi
+Units of length, mass, volume, area, time, speed, data, temperature,
+energy, power, pressure, angle and frequency.
+.TP
+.B today + 30 days, next friday, days until christmas
+Date arithmetic, weekdays and counting.
+.TP
+.B time in tokyo
+The time in any city of the tz database.
+.TP
+.B unix 1700000000
+Unix time, or the current one with a plain
+.BR unix .
+.TP
+.BI > " command"
+Run a shell command, or open a terminal running it.
+.TP
+.BI : name
+Emoji whose names match.
+.TP
+.B debian.org
+Open a link; any query can also be searched on the web or Wikipedia.
+.SH ITEM IDS
+Items run with
+.B \-\-run
+are named by a prefix and a name:
+.TP
+.BI app: desktop-file-id
+An application, such as
+.BR app:org.xfce.mousepad.desktop .
+.TP
+.BR \%system:lock ", " \%system:logout ", " \%system:suspend ", " \%system:restart ", " \%system:shutdown
+Session and power commands.
+.TP
+.BR \%command:clipboard ", " \%command:files ", " \%command:notes ", " \%command:note\-create ", " \%command:emoji ", " \%command:create\-quicklink
+Open Clipboard History, Search Files, Search Notes, a new note, the Emoji
+and Symbols grid, or the Create Quicklink form.
+.TP
+.BI quicklink: name
+A quicklink, by its section name in
+.IR quicklinks.ini .
+.TP
+.BI note: name
+A note, by its file name.
+.SH FILES
+.TP
+.I ~/.config/koi\-launcher/shortcuts.ini
+Aliases and hotkeys.
+A hotkey is also an Xfce keyboard shortcut, in the
+.B xfce4\-keyboard\-shortcuts
+channel under
+.IR /commands/custom ,
+running
+.BR "koi\-launcher \-\-run" .
+.TP
+.I ~/.config/koi\-launcher/quicklinks.ini
+Saved links, folders and URIs, each a section with a
+.B link
+key.
+.BR {query} " (or " {argument} "), " {clipboard} " and " {date}
+are replaced when it is opened.
+A few examples are written on first run.
+.TP
+.I ~/.config/koi\-launcher/gtk.css
+CSS applied over the built-in style, reloaded when saved.
+.TP
+.I $XDG_DATA_HOME/koi\-launcher/history.ini
+How often and when each item was used, for ranking and the empty query.
+.TP
+.I $XDG_DATA_HOME/koi\-launcher/clipboard/
+Clipboard History: up to 500 unpinned entries and their images, readable
+only by you.
+Copies that password managers mark as secret are not recorded.
+.TP
+.I $XDG_DATA_HOME/koi\-launcher/notes/
+Notes, one Markdown file each.
+.TP
+.I /etc/xdg/autostart/org.koi.Launcher.autostart.desktop
+Starts
+.B koi\-launcher \-\-background
+at login in Xfce.
+It can be turned off in Session and Startup.
+.PP
+.I $XDG_DATA_HOME
+defaults to
+.IR ~/.local/share .
+.SH NOTES
+Clipboard History, pasting into the previous window and hotkeys need X11
+and Xfce: pasting uses
+.BR xdotool (1),
+hotkeys
+.BR xfconf\-query (1).
+.SH SEE ALSO
+.BR xfce4\-appfinder (1),
+.BR xdotool (1),
+.BR xfconf\-query (1)
+.PP
+.UR https://github.com/KoiOS-Development/koi-launcher
+.UE
+.SH BUGS
+Report bugs at
+.UR https://github.com/KoiOS-Development/koi-launcher/issues
+.UE .
