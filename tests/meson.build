@@ -1,7 +1,7 @@
 # Dates and units are written in English and days are 24 hours long
 test_env = ['LC_ALL=C.UTF-8', 'TZ=UTC']
 
-foreach name : ['fuzzy', 'calc', 'units', 'dates', 'history']
+foreach name : ['fuzzy', 'calc', 'units', 'dates', 'history', 'text']
   test(
     name,
     executable(

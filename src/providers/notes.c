@@ -45,8 +45,8 @@ note_id (Note *note)
 }
 
 /* A new string. */
-static gchar *
-title_of (const gchar *text)
+gchar *
+note_title_of (const gchar *text)
 {
     gchar **lines = g_strsplit (text, "\n", -1);
     gchar *title = NULL;
@@ -57,7 +57,7 @@ title_of (const gchar *text)
             t++;
         t = g_strstrip (t);
         if (*t != '\0')
-            title = strlen (t) > 200 ? g_strndup (t, g_utf8_offset_to_pointer (t, 120) - t) : g_strdup (t);
+            title = g_utf8_strlen (t, -1) > 200 ? g_strndup (t, utf8_cut (t, 120) - t) : g_strdup (t);
         g_free (copy);
     }
     g_strfreev (lines);
@@ -67,7 +67,7 @@ title_of (const gchar *text)
 static gchar *
 note_title (Note *note)
 {
-    return title_of (note->text);
+    return note_title_of (note->text);
 }
 
 /* ---- the notes folder (a singleton) ---- */
@@ -128,6 +128,7 @@ note_store_reload (NoteStore *self)
                 note_unref (note);
                 continue;
             }
+            make_valid_utf8 (&note->text);
             g_ptr_array_add (self->notes, note);
         }
         g_object_unref (e);
@@ -373,7 +374,7 @@ static void
 update_title (NoteWindow *self)
 {
     gchar *text = buffer_text (gtk_text_view_get_buffer (self->view));
-    gchar *title = title_of (text);
+    gchar *title = note_title_of (text);
     gtk_header_bar_set_title (self->header, title);
     gtk_window_set_title (GTK_WINDOW (self->window), title);
     g_free (title);
@@ -531,8 +532,11 @@ window_destroyed (GtkWidget *widget, gpointer data)
         g_source_remove (self->save_timer);
         self->save_timer = 0;
     }
-    g_signal_handlers_disconnect_by_data (gtk_text_view_get_buffer (self->view), self);
-    save (self);
+    GtkTextBuffer *buffer = gtk_text_view_get_buffer (self->view);
+    g_signal_handlers_disconnect_by_data (buffer, self);
+    /* Only if edited: opening and closing a note leaves its file alone. */
+    if (gtk_text_buffer_get_modified (buffer))
+        save (self);
     g_ptr_array_remove (windows, self);
 }
 
@@ -592,10 +596,13 @@ note_window_new (GtkApplication *app, const gchar *path)
     /* A new note has no file yet (and a failed read leaves NULL). */
     gchar *text = NULL;
     g_file_get_contents (self->note_path, &text, NULL, NULL);
+    if (text != NULL)
+        make_valid_utf8 (&text);
     gtk_text_buffer_set_text (buffer, text != NULL ? text : "", -1);
     g_free (text);
     highlight (self);
     update_title (self);
+    gtk_text_buffer_set_modified (buffer, FALSE);
     g_signal_connect (buffer, "changed", G_CALLBACK (buffer_changed), self);
 
     GtkWidget *scroller = gtk_scrolled_window_new (NULL, NULL);

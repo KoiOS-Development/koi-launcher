@@ -247,6 +247,11 @@ void copy_files (const gchar *const *uris);
 gboolean can_paste (void);
 /* Press Ctrl+V once the window has hidden (after filling the clipboard). */
 void paste_soon (void);
+/* The end of text's first max_chars characters (or of text): for cutting
+ * long text in any script without reading past its end. */
+const gchar *utf8_cut (const gchar *text, glong max_chars);
+/* Make a string read from a file valid UTF-8 (U+FFFD for bad bytes). */
+void make_valid_utf8 (gchar **text);
 gchar *tilde_path (const gchar *path);            /* ~/Documents/a.txt */
 gchar *friendly_time (gint64 seconds);            /* "Today at 14:05" */
 int day_difference (GDateTime *then);             /* calendar days before today */
@@ -298,6 +303,10 @@ Provider *quicklinks_provider_new (void);
 Provider *clipboard_provider_new (void);
 Provider *files_provider_new (void);
 Provider *notes_provider_new (GtkApplication *app);
+/* A note's title: its first non-empty line, without "#"s. A new string. */
+gchar *note_title_of (const gchar *text);
+/* The preview of a text file: its first 60 lines. A new string. */
+gchar *file_text_head (GFile *file);
 Provider *apps_provider_new (void);
 
 /* units.c, dates.c, calculator.c: used by the calculator provider. */
