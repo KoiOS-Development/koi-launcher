@@ -194,7 +194,7 @@ calendar_days_between (GDateTime *a, GDateTime *b)
 }
 
 /* Days between that date and today, by calendar day. */
-int
+static int
 day_difference (GDateTime *then)
 {
     GDateTime *now = g_date_time_new_now_local ();

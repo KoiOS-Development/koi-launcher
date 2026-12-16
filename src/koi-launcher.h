@@ -117,7 +117,6 @@ Action *item_add (Item *item, Action *action);
 /* String fields: frees the old value, copies the new one (NULL allowed). */
 void item_set (gchar **field, const gchar *value);
 void item_set_icon (Item *item, GIcon *icon);           /* takes a new ref */
-void item_set_icon_name (Item *item, const gchar *name);
 void item_set_detail (Item *item, DetailFunc func, gpointer data, GDestroyNotify destroy);
 /* A GPtrArray of Item that unrefs them. */
 GPtrArray *items_new (void);
@@ -164,7 +163,6 @@ struct _Provider {
 };
 
 void provider_search (Provider *p, const gchar *query, GPtrArray *results);
-void provider_browse (Provider *p, GPtrArray *results);
 Item *provider_lookup (Provider *p, const gchar *id);
 void provider_reload (Provider *p);
 const gchar *provider_scope_title (Provider *p);
@@ -238,6 +236,7 @@ gchar *config_label_of (const gchar *accel);       /* "Super+M" */
 
 typedef struct _History History;
 History *history_new (void);
+void history_free (History *h);
 void history_used (History *h, const gchar *id);
 /* Forgets the ids exists () says are gone, then all but the most recently
  * used few hundred; saves if anything went. */
@@ -280,7 +279,6 @@ gchar *tilde_path (const gchar *path);            /* ~/Documents/a.txt */
 gchar *friendly_time (gint64 seconds);            /* "Today at 14:05" */
 /* Calendar days from a's date to b's: right across daylight saving changes. */
 int calendar_days_between (GDateTime *a, GDateTime *b);
-int day_difference (GDateTime *then);             /* calendar days before today */
 const gchar *date_section (gint64 seconds);       /* "Today", "This Week", ... */
 gboolean have_program (const gchar *name);
 /* Open the folders holding these files, with the files selected. */
@@ -299,7 +297,6 @@ void detail_view_set_icon (GtkWidget *view, GIcon *icon);
 void detail_view_add_row (GtkWidget *view, const gchar *key, const gchar *value, GIcon *icon);
 /* A square of colour with a light border (new ref). */
 GdkPixbuf *swatch (const GdkRGBA *color, int size, int radius);
-void rounded (cairo_t *cr, double x, double y, double w, double h, double r);
 gchar *human_size (gint64 bytes);
 
 /* ---- style.c ---- */
@@ -312,11 +309,11 @@ void style_init (void);
 #define GLYPH_GRID_PADDING 8
 /* Signals: "activated" (gpointer: Item*), "selection-changed". */
 GtkWidget *glyph_grid_new (void);
-void glyph_grid_set_items (GtkWidget *grid, GPtrArray *items);
-Item *glyph_grid_selected_item (GtkWidget *grid);   /* not a new ref, or NULL */
-void glyph_grid_move (GtkWidget *grid, int delta);
-int glyph_grid_selected_y (GtkWidget *grid);
-int glyph_grid_columns (GtkWidget *grid);
+void glyph_grid_set_items (GtkWidget *widget, GPtrArray *list);
+Item *glyph_grid_selected_item (GtkWidget *widget);   /* not a new ref, or NULL */
+void glyph_grid_move (GtkWidget *widget, int delta);
+int glyph_grid_selected_y (GtkWidget *widget);
+int glyph_grid_columns (GtkWidget *widget);
 
 /* ---- providers/ ---- */
 
@@ -337,7 +334,7 @@ Provider *apps_provider_new (void);
 
 /* units.c, dates.c, calculator.c: used by the calculator provider. */
 gboolean units_convert (const gchar *query, double *value, gchar **text);
-gchar *units_format (double value);
+gchar *units_format (double v);
 gboolean calc_evaluate (const gchar *text, double *value, gboolean need_operator);
 gchar *calc_format (double v);
 /* A date answer; NULL if the query isn't one. */

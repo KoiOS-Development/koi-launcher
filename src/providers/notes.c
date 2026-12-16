@@ -257,8 +257,6 @@ show_note (GtkApplication *app, const gchar *path)
                 return;
             }
         }
-    }
-    if (path != NULL) {
         note_window_new (app, path);
     } else {
         gchar *new_path = note_store_new_path (note_store_get_default ());

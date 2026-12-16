@@ -38,6 +38,14 @@ history_new (void)
     return h;
 }
 
+void
+history_free (History *h)
+{
+    g_key_file_free (h->file);
+    g_free (h->path);
+    g_free (h);
+}
+
 static int
 count (History *h, const gchar *id)
 {
