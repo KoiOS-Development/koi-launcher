@@ -1,0 +1,216 @@
+name: Packages
+
+# Builds and test-installs the packages. release.yml calls this when a
+# release/<version> pull request is merged, and attaches the packages to
+# a draft release.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/packages.yml'
+      - 'meson.build'
+      - 'data/**'
+      - 'src/meson.build'
+      - 'tests/meson.build'
+  workflow_dispatch:
+
+env:
+  NAME: koi-launcher
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - id: version
+        name: Read version
+        run: |
+          version=$(sed -n "s/^ *version: '\(.*\)',$/\1/p" meson.build | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          # Every packaging file, the man page and the AppStream releases
+          # must carry the same version as meson.build
+          grep -q "^$NAME ($version-" packaging/debian/changelog
+          grep -q "^Version: *$version$" "packaging/rpm/$NAME.spec"
+          grep -q "^pkgver=$version$" packaging/arch/PKGBUILD
+          grep -q "^\.TH .* \"$NAME $version\"" "data/$NAME.1"
+          grep -q "<release version=\"$version\"" data/org.koi.Launcher.metainfo.xml
+
+  deb:
+    name: Debian 13 (.deb)
+    needs: version
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential devscripts equivs lintian
+          cp -r packaging/debian debian
+          mk-build-deps --install --remove --tool 'apt-get -y --no-install-recommends' debian/control
+
+      - name: Build
+        run: |
+          # One .deb for Debian 13 and Ubuntu 24.04 and later: built on
+          # Debian 13, whose library packages have the same names on
+          # Ubuntu, at versions Ubuntu 24.04 already meets
+          dpkg-buildpackage -b -us -uc
+          mkdir out
+          mv ../*.deb out/
+          ls -l out
+
+      - name: Lintian
+        run: |
+          # Packages outside the Debian archive have no ITP bug to close
+          lintian --fail-on error,warning --suppress-tags initial-upload-closes-no-bugs \
+            --display-info "out/${NAME}"_*.deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: out/${{ env.NAME }}_*.deb
+
+  deb-install:
+    name: Install the .deb on ${{ matrix.name }}
+    needs: deb
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debian 13
+            image: debian:trixie
+          - name: Ubuntu 24.04
+            image: ubuntu:24.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb
+          path: out
+
+      - name: Test install
+        run: |
+          apt-get update
+          apt-get install -y "./out/${NAME}"_*.deb
+          "$NAME" --version
+          test -f /usr/share/applications/org.koi.Launcher.desktop
+          test -f /etc/xdg/autostart/org.koi.Launcher.autostart.desktop
+          test -f /usr/share/metainfo/org.koi.Launcher.metainfo.xml
+          apt-get remove -y "$NAME"
+
+  rpm:
+    name: Fedora (.rpm)
+    needs: version
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Install build dependencies
+        run: |
+          dnf install -y rpm-build 'dnf-command(builddep)'
+          dnf builddep -y "packaging/rpm/$NAME.spec"
+
+      - name: Build
+        run: |
+          version="${{ needs.version.outputs.version }}"
+          mkdir -p ~/rpmbuild/SOURCES
+          tar --exclude=.git --transform "s,^\.,$NAME-$version," \
+            -czf ~/rpmbuild/SOURCES/"$NAME-$version".tar.gz .
+          rpmbuild -ba "packaging/rpm/$NAME.spec"
+          mkdir out
+          find ~/rpmbuild/RPMS ~/rpmbuild/SRPMS -name '*.rpm' -exec mv {} out/ \;
+          ls -l out
+
+      - name: Test install
+        run: |
+          dnf install -y "out/$NAME"-[0-9]*."$(uname -m)".rpm
+          "$NAME" --version
+          test -f /usr/share/applications/org.koi.Launcher.desktop
+          test -f /etc/xdg/autostart/org.koi.Launcher.autostart.desktop
+          test -f /usr/share/metainfo/org.koi.Launcher.metainfo.xml
+          dnf remove -y "$NAME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-fedora
+          path: |
+            out/*.rpm
+            !out/*-debuginfo-*.rpm
+            !out/*-debugsource-*.rpm
+
+  arch:
+    name: Arch Linux (.pkg.tar.zst)
+    needs: version
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel
+          source packaging/arch/PKGBUILD
+          pacman -S --noconfirm --needed "${depends[@]}" "${makedepends[@]}" "${checkdepends[@]}"
+
+      - name: Build
+        run: |
+          # makepkg uses a source file that is already present instead of
+          # downloading the release tarball, which does not exist yet
+          version="${{ needs.version.outputs.version }}"
+          mkdir /build
+          cp packaging/arch/PKGBUILD /build/
+          tar --exclude=.git --transform "s,^\.,$NAME-$version," \
+            -czf /build/"$NAME-$version".tar.gz .
+          useradd -m builder
+          chown -R builder /build
+          su builder -c 'cd /build && makepkg --nodeps'
+          mkdir out
+          mv /build/*.pkg.tar.zst out/
+          ls -l out
+
+      - name: Test install
+        run: |
+          pacman -U --noconfirm "out/$NAME"-[0-9]*.pkg.tar.zst
+          "$NAME" --version
+          test -f /usr/share/applications/org.koi.Launcher.desktop
+          test -f /etc/xdg/autostart/org.koi.Launcher.autostart.desktop
+          test -f /usr/share/metainfo/org.koi.Launcher.metainfo.xml
+          pacman -R --noconfirm "$NAME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: |
+            out/*.pkg.tar.zst
+            !out/*-debug-*.pkg.tar.zst
