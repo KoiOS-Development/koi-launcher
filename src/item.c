@@ -287,6 +287,13 @@ provider_history_prefix (Provider *p)
     return p->klass->history_prefix != NULL ? p->klass->history_prefix (p) : NULL;
 }
 
+void
+provider_changed (Provider *p)
+{
+    if (p->changed != NULL)
+        p->changed (p, p->changed_data);
+}
+
 /* ---- forms ---- */
 
 static void
