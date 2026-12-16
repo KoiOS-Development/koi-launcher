@@ -134,15 +134,29 @@ midnight_of (GDateTime *t)
                                   g_date_time_get_day_of_month (t), 0, 0, 0);
 }
 
+/* Calendar days from a's date to b's (negative if b is earlier), each in
+ * its own time zone. Not the time between divided by 24 hours: around a
+ * daylight saving change a day has 23 or 25. */
+int
+calendar_days_between (GDateTime *a, GDateTime *b)
+{
+    int year, month, day;
+    GDate from, to;
+    g_date_clear (&from, 1);
+    g_date_clear (&to, 1);
+    g_date_time_get_ymd (a, &year, &month, &day);
+    g_date_set_dmy (&from, (GDateDay) day, (GDateMonth) month, (GDateYear) year);
+    g_date_time_get_ymd (b, &year, &month, &day);
+    g_date_set_dmy (&to, (GDateDay) day, (GDateMonth) month, (GDateYear) year);
+    return (int) g_date_get_julian (&to) - (int) g_date_get_julian (&from);
+}
+
 /* Days between that date and today, by calendar day. */
 int
 day_difference (GDateTime *then)
 {
     GDateTime *now = g_date_time_new_now_local ();
-    GDateTime *a = midnight_of (now), *b = midnight_of (then);
-    int days = (int) (g_date_time_difference (a, b) / G_TIME_SPAN_DAY);
-    g_date_time_unref (a);
-    g_date_time_unref (b);
+    int days = calendar_days_between (then, now);
     g_date_time_unref (now);
     return days;
 }
