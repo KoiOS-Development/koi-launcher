@@ -1,0 +1,15 @@
+koi-launcher (0.1.0-1) unstable; urgency=medium
+
+  * Initial release.
+  * One search field for apps, system commands, maths, unit and date
+    conversions, links, shell commands, web searches, clipboard history,
+    files and notes, with the most used items first.
+  * Aliases and global hotkeys for any item, through Xfce's keyboard
+    settings.
+  * Starts hidden at login; --run runs an item from a hotkey, --version
+    prints the version.
+  * Follows the GTK theme, with a frosted look under koi-compositor and a
+    layer-shell overlay on Wayland.
+  * Man page and AppStream metadata.
+
+ -- Fahim Abrar Saikat <fahimabrar.saikat@gmail.com>  Thu, 17 Dec 2026 01:36:54 +0600
