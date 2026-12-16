@@ -250,3 +250,12 @@ live when a compositor starts or stops:
 - Settings pages as results (once the settings app exists)
 - Favourites; a settings channel in xfconf
 - A filter field in the actions panel, like Raycast's
+
+## License
+
+Copyright (C) 2026 Ukay Khing Marma and Fahim Abrar Saikat.
+
+koi-launcher is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. See [COPYING](COPYING).

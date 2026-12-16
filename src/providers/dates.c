@@ -1,3 +1,17 @@
+/*
+ * Copyright (C) 2026 Ukay Khing Marma
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
 /* Date maths in the calculator:
  *   today + 30 days, now - 3h, tomorrow, 25 dec + 2 weeks
  *   in 10 days, 3 weeks ago, 2 months from now

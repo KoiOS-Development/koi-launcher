@@ -1,3 +1,18 @@
+/*
+ * Copyright (C) 2026 Ukay Khing Marma
+ * Copyright (C) 2026 Fahim Abrar Saikat
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
 /* koi-launcher: a keyboard-first launcher in the spirit of Raycast.
  * One instance per session: running it again shows or hides the window,
  * so bind the plain command to a key. See README.md. */

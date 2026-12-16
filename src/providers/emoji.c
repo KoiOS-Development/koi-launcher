@@ -1,3 +1,17 @@
+/*
+ * Copyright (C) 2026 Ukay Khing Marma
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
 /* Emoji & Symbols. Emoji come from GTK's own data (the emoji chooser's
  * /org/gtk/libgtk/emoji/<lang>.data, already in memory), symbols from
  * data/symbols.tsv (made by gen-symbols.py in xfce-component-gallery/launcher/tools).
