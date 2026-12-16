@@ -7,7 +7,7 @@ resources = gnome.compile_resources(
 
 # The full path in Exec: GLib hides entries whose program isn't in PATH,
 # and a session's PATH often lacks ~/.local/bin.
-configure_file(
+desktop_file = configure_file(
   input: 'org.koi.Launcher.desktop.in',
   output: 'org.koi.Launcher.desktop',
   configuration: {'BINDIR': bindir},
