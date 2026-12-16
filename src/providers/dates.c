@@ -37,7 +37,7 @@ static gboolean is_timed (const gchar *amount);
 static gchar *long_date (GDateTime *t, gboolean with_time);
 static gchar *relative_note (GDateTime *day, GDateTime *today);
 static gchar *weeks_note (int days);
-static gchar *span_text (const gchar *unit, GTimeSpan span, GDateTime *target, GDateTime *today);
+static gchar *span_text (const gchar *unit, GTimeSpan span, int days, GDateTime *target, GDateTime *today);
 static gchar *find_zone (const gchar *place);
 
 /* The patterns are compiled once, like Vala's regex literals. */
@@ -183,8 +183,9 @@ count (const gchar *q)
     GDateTime *from = g_str_has_prefix (unit, "hour") ? now : today;
     GTimeSpan span = until ? g_date_time_difference (target, from)
                            : g_date_time_difference (from, target);
+    int days = until ? calendar_days_between (today, target) : calendar_days_between (target, today);
     g_autofree gchar *when = long_date (target, FALSE);
-    DateAnswer *a = answer (span_text (unit, span, target, today),
+    DateAnswer *a = answer (span_text (unit, span, days, target, today),
                             g_strdup_printf ("%s %s", until ? "until" : "since", when),
                             g_strdup (""));
     if (target != NULL)
@@ -205,7 +206,7 @@ difference (const gchar *q)
     g_autoptr (GDateTime) b = parse_date (second);
     if (a == NULL || b == NULL)
         return NULL;
-    int days = (int) (g_date_time_difference (a, b) / G_TIME_SPAN_DAY);
+    int days = calendar_days_between (b, a);
     g_autofree gchar *from = long_date (b, FALSE);
     g_autofree gchar *to = long_date (a, FALSE);
     g_autofree gchar *note = weeks_note (days);
@@ -493,7 +494,7 @@ long_date (GDateTime *t, gboolean with_time)
 static gchar *
 relative_note (GDateTime *day, GDateTime *today)
 {
-    int days = (int) (g_date_time_difference (day, today) / G_TIME_SPAN_DAY);
+    int days = calendar_days_between (today, day);
     if (days == 0)
         return g_strdup ("today");
     if (days == 1)
@@ -516,13 +517,13 @@ weeks_note (int days)
 }
 
 static gchar *
-span_text (const gchar *unit, GTimeSpan span, GDateTime *target, GDateTime *today)
+span_text (const gchar *unit, GTimeSpan span, int days, GDateTime *target, GDateTime *today)
 {
+    /* Hours are real time (span); days and weeks count calendar days. */
     if (g_str_has_prefix (unit, "hour")) {
         int h = (int) (span / G_TIME_SPAN_HOUR);
         return g_strdup_printf ("%d hour%s", h, ABS (h) == 1 ? "" : "s");
     }
-    int days = (int) (span / G_TIME_SPAN_DAY);
     if (g_str_has_prefix (unit, "week")) {
         g_autofree gchar *weeks = units_format (days / 7.0);
         return g_strdup_printf ("%s weeks", weeks);

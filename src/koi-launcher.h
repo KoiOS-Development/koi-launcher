@@ -268,6 +268,8 @@ const gchar *utf8_cut (const gchar *text, glong max_chars);
 void make_valid_utf8 (gchar **text);
 gchar *tilde_path (const gchar *path);            /* ~/Documents/a.txt */
 gchar *friendly_time (gint64 seconds);            /* "Today at 14:05" */
+/* Calendar days from a's date to b's: right across daylight saving changes. */
+int calendar_days_between (GDateTime *a, GDateTime *b);
 int day_difference (GDateTime *then);             /* calendar days before today */
 const gchar *date_section (gint64 seconds);       /* "Today", "This Week", ... */
 gboolean have_program (const gchar *name);

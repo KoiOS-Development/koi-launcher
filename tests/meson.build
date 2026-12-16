@@ -15,6 +15,19 @@ foreach name : ['fuzzy', 'calc', 'units', 'dates', 'history', 'text']
   )
 endforeach
 
+# Day counts in a zone with daylight saving (23- and 25-hour days)
+test(
+  'dates-dst',
+  executable(
+    'test-dates-dst',
+    'test-dates-dst.c',
+    include_directories: [config_inc, koi_launcher_inc],
+    dependencies: koi_launcher_deps,
+    link_with: koi_launcher_core,
+  ),
+  env: ['LC_ALL=C.UTF-8', 'TZ=Europe/Berlin'],
+)
+
 desktop_file_validate = find_program('desktop-file-validate', required: false)
 if desktop_file_validate.found()
   test('desktop-file', desktop_file_validate, args: [desktop_file])
