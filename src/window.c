@@ -1920,6 +1920,24 @@ on_provider_changed (Provider *p, gpointer data)
         refresh_soon (l);
 }
 
+/* For history_prune (): whether an id still names something. Ids under a
+ * provider's own history prefix (emoji) aren't items lookup () knows. */
+static gboolean
+still_there (const gchar *id, gpointer data)
+{
+    Launcher *l = data;
+    for (guint p = 0; p < l->providers->len; p++) {
+        const gchar *prefix = provider_history_prefix (g_ptr_array_index (l->providers, p));
+        if (prefix != NULL && g_str_has_prefix (id, prefix))
+            return TRUE;
+    }
+    Item *item = lookup (l, id);
+    if (item == NULL)
+        return FALSE;
+    item_unref (item);
+    return TRUE;
+}
+
 GtkWidget *
 launcher_window_new (GtkApplication *app)
 {
@@ -1970,6 +1988,8 @@ launcher_window_new (GtkApplication *app)
         provider->changed = on_provider_changed;
         provider->changed_data = l;
     }
+    /* Uninstalled apps, deleted notes and quicklinks. */
+    history_prune (l->history, still_there, l);
 
     build (l);
 
