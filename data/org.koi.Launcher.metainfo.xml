@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.koi.Launcher</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Launcher</name>
+  <summary>Search apps, run commands and calculate from the keyboard</summary>
+  <developer id="io.github.koios-development">
+    <name>The Koi OS developers</name>
+  </developer>
+
+  <description>
+    <p>
+      A keyboard-first launcher for Xfce: one search field for apps, system
+      commands, maths, links, shell commands, web searches, clipboard
+      history, files and notes. Running it again shows or hides the window.
+    </p>
+    <ul>
+      <li>Finds apps by name, word or initials, and puts the ones you use most first</li>
+      <li>Calculates, converts units and does date maths as you type</li>
+      <li>Locks the screen, logs out, suspends, restarts and shuts down</li>
+      <li>Keeps a searchable clipboard history of text, images, files, links and colours</li>
+      <li>Searches files, keeps quick notes and opens saved links</li>
+      <li>Inserts emoji and symbols</li>
+      <li>Binds any result to a global hotkey through Xfce's keyboard settings</li>
+    </ul>
+    <p>
+      It runs in the background from login, so it opens at once. On Wayland
+      compositors with layer-shell, it runs as an overlay.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">org.koi.Launcher.desktop</launchable>
+  <provides>
+    <binary>koi-launcher</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/KoiOS-Development/koi-launcher</url>
+  <url type="bugtracker">https://github.com/KoiOS-Development/koi-launcher/issues</url>
+  <url type="vcs-browser">https://github.com/KoiOS-Development/koi-launcher</url>
+
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>search</keyword>
+    <keyword>run</keyword>
+    <keyword>launcher</keyword>
+    <keyword>calculator</keyword>
+    <keyword>clipboard</keyword>
+  </keywords>
+
+  <recommends>
+    <control>keyboard</control>
+  </recommends>
+  <supports>
+    <control>pointing</control>
+  </supports>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.0" type="development" date="2026-12-17"/>
+  </releases>
+</component>

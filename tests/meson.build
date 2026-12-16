@@ -30,3 +30,8 @@ test(
     'sh', koi_launcher, meson.project_version(),
   ],
 )
+
+appstreamcli = find_program('appstreamcli', required: false)
+if appstreamcli.found()
+  test('metainfo', appstreamcli, args: ['validate', '--no-net', metainfo_file])
+endif

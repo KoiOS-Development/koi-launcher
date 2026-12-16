@@ -26,6 +26,13 @@ autostart_file = configure_file(
   install_dir: get_option('sysconfdir') / 'xdg' / 'autostart',
 )
 
+# AppStream: what software centres and the Debian archive show
+metainfo_file = files('org.koi.Launcher.metainfo.xml')
+install_data(
+  metainfo_file,
+  install_dir: datadir / 'metainfo',
+)
+
 # The app icon: dark is the default; the light one is installed beside it
 # for a desktop file or theme that wants it.
 install_data(
