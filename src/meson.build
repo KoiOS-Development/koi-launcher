@@ -40,7 +40,7 @@ koi_launcher_core = static_library(
   dependencies: koi_launcher_deps,
 )
 
-executable(
+koi_launcher = executable(
   'koi-launcher',
   sources: ['main.c'],
   include_directories: config_inc,
