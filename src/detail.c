@@ -151,7 +151,7 @@ detail_view_add_row (GtkWidget *view, const gchar *key, const gchar *value, GIco
     g_object_set_data (G_OBJECT (view), "rows", GINT_TO_POINTER (rows + 1));
 }
 
-void
+static void
 rounded (cairo_t *cr, double x, double y, double w, double h, double r)
 {
     cairo_new_sub_path (cr);

@@ -55,7 +55,8 @@ static int
 days_from_today (const DateAnswer *a, GDateTime **day)
 {
     int y, m, d;
-    g_assert_cmpint (sscanf (a->iso, "%4d-%2d-%2d", &y, &m, &d), ==, 3);
+    int fields = sscanf (a->iso, "%4d-%2d-%2d", &y, &m, &d);
+    g_assert_cmpint (fields, ==, 3);
     *day = g_date_time_new_local (y, m, d, 0, 0, 0);
     GDateTime *t = today ();
     int days = (int) (g_date_time_difference (*day, t) / G_TIME_SPAN_DAY);

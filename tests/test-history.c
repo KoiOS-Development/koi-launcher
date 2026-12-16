@@ -44,6 +44,7 @@ test_empty (void)
     gchar *path = history_path ();
     g_assert_false (g_file_test (path, G_FILE_TEST_EXISTS));
     g_free (path);
+    history_free (h);
 }
 
 static void
@@ -82,6 +83,8 @@ test_used (void)
     History *again = history_new ();
     g_assert_cmpfloat (history_boost (again, "app:firefox.desktop"), ==, firefox);
     check_recent (again, 8, NULL, NULL, all);
+    history_free (again);
+    history_free (h);
 }
 
 static void
@@ -93,6 +96,7 @@ test_ceiling (void)
     double boost = history_boost (h, "app:often.desktop");
     g_assert_cmpfloat (boost, <=, 1.0);
     g_assert_cmpfloat (boost, >, 0.99);
+    history_free (h);
 }
 
 /* Unused for two weeks: half the boost. */
@@ -110,6 +114,7 @@ test_decay (void)
     g_assert_cmpfloat_with_epsilon (history_boost (h, "app:new.desktop"), 1.0, 0.001);
     const gchar *order[] = { "app:new.desktop", "app:old.desktop", NULL };
     check_recent (h, 8, "app:", NULL, order);
+    history_free (h);
     g_free (text);
     g_free (path);
 }

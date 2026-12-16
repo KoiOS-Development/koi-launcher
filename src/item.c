@@ -173,14 +173,6 @@ item_set_icon (Item *item, GIcon *icon)
 }
 
 void
-item_set_icon_name (Item *item, const gchar *name)
-{
-    GIcon *icon = g_themed_icon_new (name);
-    item_set_icon (item, icon);
-    g_object_unref (icon);
-}
-
-void
 item_set_detail (Item *item, DetailFunc func, gpointer data, GDestroyNotify destroy)
 {
     if (item->detail_destroy != NULL)
@@ -204,7 +196,7 @@ provider_search (Provider *p, const gchar *query, GPtrArray *results)
     p->klass->search (p, query, results);
 }
 
-void
+static void
 provider_browse (Provider *p, GPtrArray *results)
 {
     if (p->klass->browse != NULL)
