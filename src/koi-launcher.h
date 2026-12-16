@@ -158,6 +158,9 @@ typedef struct {
 /* Every provider struct starts with this. */
 struct _Provider {
     const ProviderClass *klass;
+    /* Set by the window, for provider_changed (). */
+    void (*changed) (Provider *p, gpointer data);
+    gpointer changed_data;
 };
 
 void provider_search (Provider *p, const gchar *query, GPtrArray *results);
@@ -173,6 +176,9 @@ const gchar *const *provider_filters (Provider *p);
 void provider_set_filter (Provider *p, int index);
 gboolean provider_grid (Provider *p);
 const gchar *provider_history_prefix (Provider *p);
+/* For results that come later (a folder walked in the background): the
+ * window searches the provider again if it shows its results. */
+void provider_changed (Provider *p);
 
 /* ---- item.c, too: a small form shown in place of the results ---- */
 

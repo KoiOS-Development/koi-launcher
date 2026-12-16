@@ -1911,6 +1911,15 @@ launcher_free (Launcher *l)
     g_free (l);
 }
 
+/* A provider's results came later: show them if it's the open scope. */
+static void
+on_provider_changed (Provider *p, gpointer data)
+{
+    Launcher *l = data;
+    if (l->scope == p && gtk_widget_get_visible (l->window))
+        refresh_soon (l);
+}
+
 GtkWidget *
 launcher_window_new (GtkApplication *app)
 {
@@ -1956,6 +1965,11 @@ launcher_window_new (GtkApplication *app)
     g_ptr_array_add (l->providers, files_provider_new ());
     g_ptr_array_add (l->providers, notes_provider_new (app));
     g_ptr_array_add (l->providers, apps_provider_new ());
+    for (guint p = 0; p < l->providers->len; p++) {
+        Provider *provider = g_ptr_array_index (l->providers, p);
+        provider->changed = on_provider_changed;
+        provider->changed_data = l;
+    }
 
     build (l);
 

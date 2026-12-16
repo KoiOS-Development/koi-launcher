@@ -13,10 +13,11 @@
  */
 
 /* File Search: the launcher's own index of the home folder, kept in
- * memory. A thread walks the tree (skipping hidden folders and build
- * clutter); file monitors on every indexed folder schedule a new walk
- * when something changes, so results stay live without a database.
- * Searching matches file names; a query with "/" matches the path. */
+ * memory. The first time File Search opens, a thread walks the tree
+ * (skipping hidden folders and build clutter); file monitors on every
+ * indexed folder then keep the index up to date in place, so results
+ * stay live without a database. Searching matches file names; a query
+ * with "/" matches the path. */
 #include <string.h>
 #include "koi-launcher.h"
 
@@ -62,20 +63,27 @@ indexed_file_unref (gpointer f)
 /* ---- the index (a singleton) ---- */
 
 /* A home this big is unusual; past it, results are partial. */
-#define MAX_FILES 300000
+#define MAX_FILES 100000
 #define MAX_MONITORS 4000
 static const gchar *const SKIP[] = {
     "node_modules", "__pycache__", "site-packages", "venv", ".venv", "target",
     "snap", "lost+found", NULL
 };
+#define ATTRIBUTES "standard::name,standard::type,standard::is-hidden,standard::is-backup,time::modified"
 
+/* A file is in the index only if its folder is (or is the home). */
 typedef struct {
     GPtrArray *files;        /* of IndexedFile, owned */
-    gboolean ready;
+    GHashTable *by_path;     /* path → IndexedFile in files */
+    gboolean started;
+    gboolean ready;          /* the first walk is done */
     GHashTable *monitors;    /* folder path → GFileMonitor */
-    gboolean scanning;
-    gboolean again;
+    gboolean walking;
+    GQueue *to_walk;         /* folders (gchar*) waiting for the thread */
+    GHashTable *changed;     /* paths made, deleted or moved since the last update */
+    GHashTable *touched;     /* paths whose contents or times changed */
     guint pending;
+    Provider *provider;      /* told when the first walk is done */
 } FileIndex;
 
 static FileIndex *file_index = NULL;
@@ -85,9 +93,8 @@ typedef struct {
     gchar *root;
     GPtrArray *found;        /* of IndexedFile */
     GPtrArray *dirs;         /* of gchar* */
+    guint limit;             /* the most files it may find */
 } Scan;
-
-static void rescan (FileIndex *self);
 
 static gboolean
 in_list (const gchar *const *list, const gchar *s)
@@ -98,59 +105,48 @@ in_list (const gchar *const *list, const gchar *s)
     return FALSE;
 }
 
-static gboolean
-rescan_now (gpointer data)
+/* The entry of that folder, or NULL if it's left out. Any thread. */
+static IndexedFile *
+indexed_file_from_info (const gchar *dir, GFileInfo *info)
 {
-    FileIndex *self = data;
-    self->pending = 0;
-    rescan (self);
-    return G_SOURCE_REMOVE;
+    const gchar *name = g_file_info_get_name (info);
+    if (g_file_info_get_is_hidden (info) || g_file_info_get_is_backup (info) || in_list (SKIP, name))
+        return NULL;
+    IndexedFile *f = indexed_file_new ();
+    f->path = g_build_filename (dir, name, NULL);
+    f->name = g_strdup (name);
+    f->folded_name = g_utf8_casefold (name, -1);
+    f->is_dir = g_file_info_get_file_type (info) == G_FILE_TYPE_DIRECTORY;
+    f->mtime = (gint64) g_file_info_get_attribute_uint64 (info, "time::modified");
+    return f;
 }
 
-/* Walk again in a moment (several changes usually come together). */
+/* Runs on the walking thread: touches nothing but its arguments. Finds
+ * what is below root, not root itself. */
 static void
-file_index_schedule (FileIndex *self)
-{
-    if (self->pending != 0)
-        g_source_remove (self->pending);
-    self->pending = g_timeout_add_seconds (2, rescan_now, self);
-}
-
-/* Runs on the walking thread: touches nothing but its arguments. */
-static void
-walk (const gchar *root, GPtrArray *found, GPtrArray *dirs)
+walk (const gchar *root, GPtrArray *found, GPtrArray *dirs, guint limit)
 {
     GQueue *queue = g_queue_new ();
     g_queue_push_tail (queue, g_strdup (root));
-    g_ptr_array_add (dirs, g_strdup (root));
-    while (!g_queue_is_empty (queue) && found->len < MAX_FILES) {
+    while (!g_queue_is_empty (queue) && found->len < limit) {
         gchar *dir = g_queue_pop_head (queue);
         GFile *file = g_file_new_for_path (dir);
-        GFileEnumerator *e = g_file_enumerate_children (
-            file, "standard::name,standard::type,standard::is-hidden,standard::is-backup,time::modified",
-            G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
+        GFileEnumerator *e = g_file_enumerate_children (file, ATTRIBUTES, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+                                                        NULL, NULL);
         g_object_unref (file);
         /* Unreadable folder: skip it. */
         if (e != NULL) {
             GFileInfo *info;
             while ((info = g_file_enumerator_next_file (e, NULL, NULL)) != NULL) {
-                const gchar *name = g_file_info_get_name (info);
-                if (g_file_info_get_is_hidden (info) || g_file_info_get_is_backup (info) || in_list (SKIP, name)) {
-                    g_object_unref (info);
+                IndexedFile *f = indexed_file_from_info (dir, info);
+                g_object_unref (info);
+                if (f == NULL)
                     continue;
-                }
-                IndexedFile *f = indexed_file_new ();
-                f->path = g_build_filename (dir, name, NULL);
-                f->name = g_strdup (name);
-                f->folded_name = g_utf8_casefold (name, -1);
-                f->is_dir = g_file_info_get_file_type (info) == G_FILE_TYPE_DIRECTORY;
-                f->mtime = (gint64) g_file_info_get_attribute_uint64 (info, "time::modified");
                 g_ptr_array_add (found, f);
                 if (f->is_dir) {
                     g_queue_push_tail (queue, g_strdup (f->path));
                     g_ptr_array_add (dirs, g_strdup (f->path));
                 }
-                g_object_unref (info);
             }
             g_object_unref (e);
         }
@@ -159,42 +155,114 @@ walk (const gchar *root, GPtrArray *found, GPtrArray *dirs)
     g_queue_free_full (queue, g_free);
 }
 
+static gboolean
+is_indexed_dir (FileIndex *self, const gchar *path)
+{
+    if (strcmp (path, g_get_home_dir ()) == 0)
+        return TRUE;
+    IndexedFile *f = g_hash_table_lookup (self->by_path, path);
+    return f != NULL && f->is_dir;
+}
+
+/* Takes the ref. FALSE if it wasn't added: full, already there, or its
+ * folder isn't indexed. */
+static gboolean
+add_file (FileIndex *self, IndexedFile *f)
+{
+    gchar *dir = g_path_get_dirname (f->path);
+    gboolean ok = self->files->len < MAX_FILES && !g_hash_table_contains (self->by_path, f->path)
+                  && is_indexed_dir (self, dir);
+    g_free (dir);
+    if (!ok) {
+        indexed_file_unref (f);
+        return FALSE;
+    }
+    g_ptr_array_add (self->files, f);
+    g_hash_table_insert (self->by_path, f->path, f);
+    return TRUE;
+}
+
+static void schedule_update (FileIndex *self);
+
+static void
+note_change (GHashTable *paths, GFile *file)
+{
+    gchar *path = file != NULL ? g_file_get_path (file) : NULL;
+    if (path != NULL)
+        g_hash_table_add (paths, path);
+}
+
 static void
 monitor_changed (GFileMonitor *monitor, GFile *file, GFile *other, GFileMonitorEvent event, gpointer data)
 {
-    if (event != G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT && event != G_FILE_MONITOR_EVENT_ATTRIBUTE_CHANGED
-        && event != G_FILE_MONITOR_EVENT_CHANGED)
-        file_index_schedule (data);
+    FileIndex *self = data;
+    switch (event) {
+    case G_FILE_MONITOR_EVENT_CREATED:
+    case G_FILE_MONITOR_EVENT_DELETED:
+    case G_FILE_MONITOR_EVENT_MOVED_IN:
+    case G_FILE_MONITOR_EVENT_MOVED_OUT:
+    case G_FILE_MONITOR_EVENT_RENAMED: {
+        note_change (self->changed, file);
+        if (event == G_FILE_MONITOR_EVENT_RENAMED)
+            note_change (self->changed, other);
+        /* The folder it's in changed too (its time). */
+        GFile *parent = g_file_get_parent (file);
+        note_change (self->touched, parent);
+        g_clear_object (&parent);
+        break;
+    }
+    /* Once after a write, not for every part of it (CHANGED). */
+    case G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT:
+    case G_FILE_MONITOR_EVENT_ATTRIBUTE_CHANGED:
+        note_change (self->touched, file);
+        break;
+    default:
+        return;
+    }
+    schedule_update (self);
 }
 
 /* Monitors are made here, on the main thread, so they report to it. */
 static void
-watch (FileIndex *self, GPtrArray *dirs)
+watch (FileIndex *self, const gchar *dir)
 {
-    GHashTable *keep = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
-    for (guint i = 0; i < dirs->len && g_hash_table_size (keep) < MAX_MONITORS; i++) {
-        const gchar *dir = g_ptr_array_index (dirs, i);
-        GFileMonitor *monitor = g_hash_table_lookup (self->monitors, dir);
-        if (monitor == NULL) {
-            GFile *file = g_file_new_for_path (dir);
-            monitor = g_file_monitor_directory (file, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
-            g_object_unref (file);
-            if (monitor == NULL)
-                continue;
-            g_signal_connect (monitor, "changed", G_CALLBACK (monitor_changed), self);
-        } else {
-            g_object_ref (monitor);
-        }
-        g_hash_table_replace (keep, g_strdup (dir), monitor);
+    if (g_hash_table_size (self->monitors) >= MAX_MONITORS || g_hash_table_contains (self->monitors, dir)
+        || !is_indexed_dir (self, dir))
+        return;
+    GFile *file = g_file_new_for_path (dir);
+    GFileMonitor *monitor = g_file_monitor_directory (file, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
+    g_object_unref (file);
+    if (monitor == NULL)
+        return;
+    g_signal_connect (monitor, "changed", G_CALLBACK (monitor_changed), self);
+    g_hash_table_insert (self->monitors, g_strdup (dir), monitor);
+}
+
+static void
+unwatch (FileIndex *self, const gchar *dir)
+{
+    GFileMonitor *monitor = g_hash_table_lookup (self->monitors, dir);
+    if (monitor != NULL) {
+        g_file_monitor_cancel (monitor);
+        g_hash_table_remove (self->monitors, dir);
     }
-    GHashTableIter it;
-    gpointer dir, monitor;
-    g_hash_table_iter_init (&it, self->monitors);
-    while (g_hash_table_iter_next (&it, &dir, &monitor))
-        if (!g_hash_table_contains (keep, dir))
-            g_file_monitor_cancel (monitor);
-    g_hash_table_unref (self->monitors);
-    self->monitors = keep;
+}
+
+static gpointer scan_thread (gpointer data);
+
+/* One walk at a time. */
+static void
+walk_next (FileIndex *self)
+{
+    if (self->walking || g_queue_is_empty (self->to_walk) || self->files->len >= MAX_FILES)
+        return;
+    self->walking = TRUE;
+    Scan *scan = g_new0 (Scan, 1);
+    scan->root = g_queue_pop_head (self->to_walk);
+    scan->found = g_ptr_array_new_with_free_func (indexed_file_unref);
+    scan->dirs = g_ptr_array_new_with_free_func (g_free);
+    scan->limit = MAX_FILES - self->files->len;
+    g_thread_unref (g_thread_new ("file-index", scan_thread, scan));
 }
 
 /* Back on the main thread once a walk is done. */
@@ -203,18 +271,22 @@ scan_done (gpointer data)
 {
     Scan *scan = data;
     FileIndex *self = file_index;
-    g_ptr_array_unref (self->files);
-    self->files = scan->found;
+    /* Parents come before what is in them, so a folder deleted since
+     * keeps out everything that was below it. */
+    for (guint i = 0; i < scan->found->len; i++)
+        add_file (self, indexed_file_ref (g_ptr_array_index (scan->found, i)));
+    for (guint i = 0; i < scan->dirs->len; i++)
+        watch (self, g_ptr_array_index (scan->dirs, i));
+    self->walking = FALSE;
+    gboolean first = !self->ready;
     self->ready = TRUE;
-    self->scanning = FALSE;
-    watch (self, scan->dirs);
+    g_ptr_array_unref (scan->found);
     g_ptr_array_unref (scan->dirs);
     g_free (scan->root);
     g_free (scan);
-    if (self->again) {
-        self->again = FALSE;
-        rescan (self);
-    }
+    walk_next (self);
+    if (first && self->provider != NULL)
+        provider_changed (self->provider);
     return G_SOURCE_REMOVE;
 }
 
@@ -223,24 +295,122 @@ static gpointer
 scan_thread (gpointer data)
 {
     Scan *scan = data;
-    walk (scan->root, scan->found, scan->dirs);
+    walk (scan->root, scan->found, scan->dirs, scan->limit);
     g_idle_add (scan_done, scan);
     return NULL;
 }
 
-static void
-rescan (FileIndex *self)
+/* Under one of paths, or one of them. */
+static gboolean
+in_or_below (GHashTable *paths, const gchar *path)
 {
-    if (self->scanning) {
-        self->again = TRUE;
-        return;
+    if (g_hash_table_contains (paths, path))
+        return TRUE;
+    gchar *p = g_strdup (path);
+    gboolean found = FALSE;
+    gchar *slash;
+    while (!found && (slash = strrchr (p, '/')) != NULL && slash != p) {
+        *slash = '\0';
+        found = g_hash_table_contains (paths, p);
     }
-    self->scanning = TRUE;
-    Scan *scan = g_new0 (Scan, 1);
-    scan->root = g_strdup (g_get_home_dir ());
-    scan->found = g_ptr_array_new_with_free_func (indexed_file_unref);
-    scan->dirs = g_ptr_array_new_with_free_func (g_free);
-    g_thread_unref (g_thread_new ("file-index", scan_thread, scan));
+    g_free (p);
+    return found;
+}
+
+/* Drops those paths from the index, and what is below the folders. */
+static void
+forget (FileIndex *self, GHashTable *paths)
+{
+    gboolean folders = FALSE;
+    GHashTableIter it;
+    gpointer path;
+    g_hash_table_iter_init (&it, paths);
+    while (!folders && g_hash_table_iter_next (&it, &path, NULL))
+        folders = is_indexed_dir (self, path);
+    GPtrArray *kept = g_ptr_array_new_full (self->files->len, indexed_file_unref);
+    for (guint i = 0; i < self->files->len; i++) {
+        IndexedFile *f = g_ptr_array_index (self->files, i);
+        if (folders ? in_or_below (paths, f->path) : g_hash_table_contains (paths, f->path)) {
+            g_hash_table_remove (self->by_path, f->path);
+            if (f->is_dir)
+                unwatch (self, f->path);
+            indexed_file_unref (f);
+        } else {
+            g_ptr_array_add (kept, f);
+        }
+    }
+    g_ptr_array_set_free_func (self->files, NULL);
+    g_ptr_array_unref (self->files);
+    self->files = kept;
+}
+
+/* Adds what is at path now, if anything: a folder is walked, and watched
+ * first so nothing made in it meanwhile is missed. */
+static void
+look_at (FileIndex *self, const gchar *path)
+{
+    GFile *file = g_file_new_for_path (path);
+    GFileInfo *info = g_file_query_info (file, ATTRIBUTES, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
+    g_object_unref (file);
+    if (info == NULL)
+        return;
+    gchar *dir = g_path_get_dirname (path);
+    IndexedFile *f = indexed_file_from_info (dir, info);
+    g_object_unref (info);
+    g_free (dir);
+    if (f == NULL)
+        return;
+    gboolean is_dir = f->is_dir;
+    if (add_file (self, f) && is_dir) {
+        watch (self, path);
+        g_queue_push_tail (self->to_walk, g_strdup (path));
+        walk_next (self);
+    }
+}
+
+/* Applies what the monitors saw. */
+static gboolean
+update (gpointer data)
+{
+    FileIndex *self = data;
+    self->pending = 0;
+    GHashTableIter it;
+    gpointer path;
+    /* Written to or touched: only the time changes. */
+    g_hash_table_iter_init (&it, self->touched);
+    while (g_hash_table_iter_next (&it, &path, NULL)) {
+        IndexedFile *f = g_hash_table_lookup (self->by_path, path);
+        if (f == NULL || g_hash_table_contains (self->changed, path))
+            continue;
+        GFile *file = g_file_new_for_path (path);
+        GFileInfo *info = g_file_query_info (file, "time::modified", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
+        g_object_unref (file);
+        if (info != NULL) {
+            f->mtime = (gint64) g_file_info_get_attribute_uint64 (info, "time::modified");
+            g_object_unref (info);
+        }
+    }
+    g_hash_table_remove_all (self->touched);
+    /* Made, deleted or moved: forget each, then look again. */
+    if (g_hash_table_size (self->changed) > 0) {
+        forget (self, self->changed);
+        GPtrArray *paths = g_hash_table_get_keys_as_ptr_array (self->changed);
+        g_ptr_array_sort (paths, (GCompareFunc) g_strcmp0);
+        /* Sorted: a folder made with things in it comes before them. */
+        for (guint i = 0; i < paths->len; i++)
+            look_at (self, g_ptr_array_index (paths, i));
+        g_ptr_array_unref (paths);
+        g_hash_table_remove_all (self->changed);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+/* At most once a second: changes usually come several together. */
+static void
+schedule_update (FileIndex *self)
+{
+    if (self->pending == 0)
+        self->pending = g_timeout_add_seconds (1, update, self);
 }
 
 static FileIndex *
@@ -249,22 +419,34 @@ file_index_get_default (void)
     if (file_index == NULL) {
         file_index = g_new0 (FileIndex, 1);
         file_index->files = g_ptr_array_new_with_free_func (indexed_file_unref);
+        file_index->by_path = g_hash_table_new (g_str_hash, g_str_equal);
         file_index->monitors = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
-        rescan (file_index);
+        file_index->to_walk = g_queue_new ();
+        file_index->changed = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+        file_index->touched = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
     }
     return file_index;
+}
+
+/* The first time File Search opens: nothing is walked before. */
+static void
+file_index_start (FileIndex *self)
+{
+    if (self->started)
+        return;
+    self->started = TRUE;
+    watch (self, g_get_home_dir ());
+    g_queue_push_tail (self->to_walk, g_strdup (g_get_home_dir ()));
+    walk_next (self);
 }
 
 static void
 file_index_forget (FileIndex *self, const gchar *path)
 {
-    gchar *below = g_strconcat (path, "/", NULL);
-    for (gint i = (gint) self->files->len - 1; i >= 0; i--) {
-        IndexedFile *f = g_ptr_array_index (self->files, i);
-        if (strcmp (f->path, path) == 0 || g_str_has_prefix (f->path, below))
-            g_ptr_array_remove_index (self->files, i);
-    }
-    g_free (below);
+    GHashTable *paths = g_hash_table_new (g_str_hash, g_str_equal);
+    g_hash_table_add (paths, (gpointer) path);
+    forget (self, paths);
+    g_hash_table_unref (paths);
 }
 
 /* ---- the provider ---- */
@@ -428,6 +610,7 @@ static void
 files_browse_scope (Provider *p, GPtrArray *results)
 {
     FilesProvider *self = (FilesProvider *) p;
+    file_index_start (self->index);
     GHashTable *seen = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
     GList *recent = gtk_recent_manager_get_items (gtk_recent_manager_get_default ());
     recent = g_list_sort (recent, by_modified);
@@ -511,6 +694,7 @@ static void
 files_search_scope (Provider *p, const gchar *query, GPtrArray *results)
 {
     FilesProvider *self = (FilesProvider *) p;
+    file_index_start (self->index);
     GPtrArray *files = self->index->files;
     gchar *q = g_utf8_casefold (query, -1);
     gboolean by_path = strchr (q, '/') != NULL;
@@ -866,5 +1050,6 @@ files_provider_new (void)
     FilesProvider *self = g_new0 (FilesProvider, 1);
     self->parent.klass = &files_class;
     self->index = file_index_get_default ();
+    self->index->provider = (Provider *) self;
     return (Provider *) self;
 }
