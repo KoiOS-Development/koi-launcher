@@ -56,12 +56,6 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: |
-          # GitHub replaces "~" in uploaded file names with ".", so rename
-          # first to keep SHA256SUMS matching the downloads
-          shopt -s nullglob
-          for file in *~*; do
-            mv "$file" "${file//\~/.}"
-          done
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
 

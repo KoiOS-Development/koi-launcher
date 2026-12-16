@@ -54,20 +54,10 @@ jobs:
           grep -q "<release version=\"$version\"" data/org.koi.Launcher.metainfo.xml
 
   deb:
-    name: ${{ matrix.name }}
+    name: Debian 13 (.deb)
     needs: version
     runs-on: ubuntu-24.04
-    container: ${{ matrix.image }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Debian 13 (.deb)
-            image: debian:trixie
-            suffix: debian13
-          - name: Ubuntu 24.04 (.deb)
-            image: ubuntu:24.04
-            suffix: ubuntu24.04
+    container: debian:trixie
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
@@ -84,9 +74,9 @@ jobs:
 
       - name: Build
         run: |
-          # One package per release, so the version says which one it is for
-          version="${{ needs.version.outputs.version }}"
-          sed -i "1s/($version-\([0-9]*\))/($version-\1~${{ matrix.suffix }})/" debian/changelog
+          # One .deb for Debian 13 and Ubuntu 24.04 and later: built on
+          # Debian 13, whose library packages have the same names and
+          # older or equal versions on Ubuntu
           dpkg-buildpackage -b -us -uc
           mkdir out
           mv ../*.deb out/
@@ -98,19 +88,43 @@ jobs:
           lintian --fail-on error,warning --suppress-tags initial-upload-closes-no-bugs \
             --display-info "out/${NAME}"_*.deb
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: out/${{ env.NAME }}_*.deb
+
+  deb-install:
+    name: Install the .deb on ${{ matrix.name }}
+    needs: deb
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debian 13
+            image: debian:trixie
+          - name: Ubuntu 24.04
+            image: ubuntu:24.04
+          - name: Ubuntu 26.04
+            image: ubuntu:26.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb
+          path: out
+
       - name: Test install
         run: |
-          apt-get install -y ./"out/${NAME}"_*.deb
+          apt-get update
+          apt-get install -y "./out/${NAME}"_*.deb
           "$NAME" --version
           test -f /usr/share/applications/org.koi.Launcher.desktop
           test -f /etc/xdg/autostart/org.koi.Launcher.autostart.desktop
           test -f /usr/share/metainfo/org.koi.Launcher.metainfo.xml
           apt-get remove -y "$NAME"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: deb-${{ matrix.suffix }}
-          path: out/${{ env.NAME }}_*.deb
 
   rpm:
     name: Fedora (.rpm)
