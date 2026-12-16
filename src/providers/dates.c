@@ -100,20 +100,28 @@ date_answer_free (DateAnswer *a)
     g_free (a);
 }
 
+/* The local time zone, for the query being answered. GLib finds out the
+ * local zone again for every local date it makes (it reads /etc/localtime
+ * unless TZ is set), so dates_evaluate () looks it up once for all of them. */
+static GTimeZone *local_zone;
+
 /* ---- the forms ---- */
 
 static DateAnswer *
 timestamp (const gchar *q)
 {
     if (strcmp (q, "unix") == 0 || strcmp (q, "timestamp") == 0 || strcmp (q, "epoch") == 0) {
-        g_autoptr (GDateTime) now = g_date_time_new_now_local ();
+        g_autoptr (GDateTime) now = g_date_time_new_now (local_zone);
         return answer (g_strdup_printf ("%" G_GINT64_FORMAT, g_date_time_to_unix (now)),
                        g_strdup ("Unix time now"), g_strdup (""));
     }
     g_autoptr (GMatchInfo) m = NULL;
     if (matches ("^(?:unix|timestamp|epoch|@) ?(\\d{1,12})$", q, &m)) {
         g_autofree gchar *digits = g_match_info_fetch (m, 1);
-        g_autoptr (GDateTime) t = g_date_time_new_from_unix_local (g_ascii_strtoll (digits, NULL, 0));
+        g_autoptr (GDateTime) utc = g_date_time_new_from_unix_utc (g_ascii_strtoll (digits, NULL, 0));
+        if (utc == NULL)
+            return NULL;
+        g_autoptr (GDateTime) t = g_date_time_to_timezone (utc, local_zone);
         if (t == NULL)
             return NULL;
         return answer (long_date (t, TRUE), g_strdup_printf ("Unix time %s", digits),
@@ -138,7 +146,7 @@ time_in (const gchar *q)
         return NULL;
     g_autoptr (GDateTime) t = g_date_time_new_now (tz);
     g_time_zone_unref (tz);
-    g_autoptr (GDateTime) here = g_date_time_new_now_local ();
+    g_autoptr (GDateTime) here = g_date_time_new_now (local_zone);
     double hours = (g_date_time_get_utc_offset (t) - g_date_time_get_utc_offset (here))
                    / (double) G_TIME_SPAN_HOUR;
     gchar *diff;
@@ -170,8 +178,8 @@ count (const gchar *q)
     if (target == NULL)
         return NULL;
     gboolean until = strcmp (direction, "since") != 0 && strcmp (direction, "from") != 0;
-    g_autoptr (GDateTime) now = g_date_time_new_now_local ();
-    g_autoptr (GDateTime) today = g_date_time_new_local (g_date_time_get_year (now),
+    g_autoptr (GDateTime) now = g_date_time_new_now (local_zone);
+    g_autoptr (GDateTime) today = g_date_time_new (local_zone, g_date_time_get_year (now),
         g_date_time_get_month (now), g_date_time_get_day_of_month (now), 0, 0, 0);
     if (until && g_str_has_prefix (unit, "day") && g_date_time_compare (target, today) < 0
         && !matches ("\\d{4}", date, NULL)) {
@@ -232,7 +240,7 @@ relative (const gchar *q)
     } else {
         return NULL;
     }
-    g_autoptr (GDateTime) now = g_date_time_new_now_local ();
+    g_autoptr (GDateTime) now = g_date_time_new_now (local_zone);
     g_autoptr (GDateTime) t = shift (now, sign, amount);
     if (t == NULL)
         return NULL;
@@ -255,14 +263,14 @@ weekday_number (const gchar *name)
 static GDateTime *
 midnight (GDateTime *t)
 {
-    return g_date_time_new_local (g_date_time_get_year (t), g_date_time_get_month (t),
-                                  g_date_time_get_day_of_month (t), 0, 0, 0);
+    return g_date_time_new (local_zone, g_date_time_get_year (t), g_date_time_get_month (t),
+                            g_date_time_get_day_of_month (t), 0, 0, 0);
 }
 
 static GDateTime *
 today_midnight (void)
 {
-    g_autoptr (GDateTime) now = g_date_time_new_now_local ();
+    g_autoptr (GDateTime) now = g_date_time_new_now (local_zone);
     return midnight (now);
 }
 
@@ -350,6 +358,7 @@ dates_evaluate (const gchar *query)
         g_free (q);
         q = shorter;
     }
+    local_zone = g_time_zone_new_local ();
     DateAnswer *a = timestamp (q);
     if (a == NULL)
         a = time_in (q);
@@ -363,6 +372,7 @@ dates_evaluate (const gchar *query)
         a = weekday (q);
     if (a == NULL)
         a = arithmetic (q);
+    g_clear_pointer (&local_zone, g_time_zone_unref);
     g_free (q);
     return a;
 }
@@ -374,13 +384,13 @@ make (int year, int month, int day)
 {
     if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1 || year > 9999)
         return NULL;
-    return g_date_time_new_local (year, month, day, 0, 0, 0);
+    return g_date_time_new (local_zone, year, month, day, 0, 0, 0);
 }
 
 static GDateTime *
 next_yearly (GDateTime *today, int month, int day)
 {
-    GDateTime *t = g_date_time_new_local (g_date_time_get_year (today), month, day, 0, 0, 0);
+    GDateTime *t = g_date_time_new (local_zone, g_date_time_get_year (today), month, day, 0, 0, 0);
     if (g_date_time_compare (t, today) < 0) {
         GDateTime *next = g_date_time_add_years (t, 1);
         g_date_time_unref (t);
@@ -418,7 +428,7 @@ static GDateTime *
 parse_date (const gchar *text)
 {
     g_autofree gchar *s = strip (text);
-    g_autoptr (GDateTime) now = g_date_time_new_now_local ();
+    g_autoptr (GDateTime) now = g_date_time_new_now (local_zone);
     g_autoptr (GDateTime) today = midnight (now);
     if (strcmp (s, "now") == 0)
         return g_date_time_ref (now);
