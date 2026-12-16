@@ -49,7 +49,7 @@ if man.found()
     find_program('sh'),
     args: [
       '-c', 'out=$(LC_ALL=C.UTF-8 MANWIDTH=80 "$1" --warnings -E UTF-8 -l "$2" 2>&1 >/dev/null); [ -z "$out" ] || { echo "$out"; exit 1; }',
-      'sh', man, man_page,
+      'sh', man.full_path(), man_page,
     ],
   )
 endif
