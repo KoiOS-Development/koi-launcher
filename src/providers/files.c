@@ -596,8 +596,8 @@ preview_image (GtkWidget *d, const gchar *path)
 }
 
 /* The first lines of a text file. */
-static gchar *
-head (GFile *file)
+gchar *
+file_text_head (GFile *file)
 {
     GFileInputStream *in = g_file_read (file, NULL, NULL);
     if (in == NULL)
@@ -616,8 +616,8 @@ head (GFile *file)
         }
         if (line == NULL)
             break;
-        if (strlen (line) > 400)
-            g_string_append_len (b, line, g_utf8_offset_to_pointer (line, 300) - line);
+        if (g_utf8_strlen (line, -1) > 400)
+            g_string_append_len (b, line, utf8_cut (line, 300) - line);
         else
             g_string_append (b, line);
         g_string_append_c (b, '\n');
@@ -698,7 +698,7 @@ detail (gpointer data)
                && preview_image (d, f->path)) {
         /* shown */
     } else if (type != NULL && g_content_type_is_a (type, "text/plain") && size < 4 * 1024 * 1024) {
-        gchar *text = head (file);
+        gchar *text = file_text_head (file);
         detail_view_set_text (d, text, TRUE);
         g_free (text);
     } else {

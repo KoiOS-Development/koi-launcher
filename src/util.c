@@ -128,6 +128,34 @@ paste_soon (void)
     g_timeout_add (150, paste_now, NULL);
 }
 
+/* Replace *text with a valid UTF-8 copy (U+FFFD for bad bytes) if it
+ * isn't valid: text from files goes through g_utf8_* and GTK. */
+void
+make_valid_utf8 (gchar **text)
+{
+    if (g_utf8_validate (*text, -1, NULL))
+        return;
+    gchar *valid = g_utf8_make_valid (*text, -1);
+    g_free (*text);
+    *text = valid;
+}
+
+/* The end of the first max_chars characters of text, or of text if it is
+ * shorter. Never past the terminating nul, even on invalid UTF-8
+ * (g_utf8_offset_to_pointer () walks on regardless). */
+const gchar *
+utf8_cut (const gchar *text, glong max_chars)
+{
+    const gchar *end = text + strlen (text);
+    const gchar *p = text;
+    for (glong i = 0; i < max_chars && p < end; i++) {
+        p = g_utf8_find_next_char (p, end);
+        if (p == NULL)
+            return end;
+    }
+    return p;
+}
+
 /* ~/Documents/a.txt */
 gchar *
 tilde_path (const gchar *path)
