@@ -1,0 +1,49 @@
+Source: koi-launcher
+Section: xfce
+Priority: optional
+Maintainer: Fahim Abrar Saikat <fahimabrar.saikat@gmail.com>
+Build-Depends:
+ appstream <!nocheck>,
+ debhelper-compat (= 13),
+ desktop-file-utils <!nocheck>,
+ libglib2.0-dev,
+ libgtk-3-dev,
+ libgtk-layer-shell-dev,
+ man-db <!nocheck>,
+ meson,
+ ninja-build,
+ pkgconf,
+ tzdata <!nocheck>,
+Standards-Version: 4.7.0
+Homepage: https://github.com/KoiOS-Development/koi-launcher
+Vcs-Browser: https://github.com/KoiOS-Development/koi-launcher
+Vcs-Git: https://github.com/KoiOS-Development/koi-launcher.git
+Rules-Requires-Root: no
+
+Package: koi-launcher
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Recommends:
+ xdotool,
+ xfce4-session,
+ xfce4-terminal | x-terminal-emulator,
+ xfconf,
+Suggests:
+ picom,
+Description: Keyboard-first launcher for Xfce
+ Koi Launcher is one search field for apps, system commands, maths, links,
+ shell commands, web searches, clipboard history, files and notes, in the
+ spirit of Raycast. It replaces xfce4-appfinder in Koi OS.
+ .
+ It finds apps by name, word or initials and puts the ones used most
+ first; calculates, converts units and does date maths as you type; locks
+ the screen, logs out, suspends, restarts and shuts down; keeps a
+ searchable clipboard history of text, images, files, links and colors;
+ searches files, keeps quick notes and opens saved links; and inserts
+ emoji and symbols. Any result can be bound to a global hotkey through
+ Xfce's keyboard settings.
+ .
+ It starts hidden at login, so it opens at once. On Wayland compositors
+ with layer-shell it runs as an overlay.

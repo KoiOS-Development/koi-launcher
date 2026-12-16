@@ -1,0 +1,37 @@
+# Maintainer: Fahim Abrar Saikat <fahimabrar.saikat@gmail.com>
+
+pkgname=koi-launcher
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Keyboard-first launcher for Xfce'
+arch=('x86_64' 'aarch64')
+url='https://github.com/KoiOS-Development/koi-launcher'
+license=('GPL-3.0-or-later' 'Unicode-3.0')
+depends=('glib2' 'gtk3' 'gtk-layer-shell')
+makedepends=('meson')
+checkdepends=('appstream' 'desktop-file-utils' 'man-db' 'tzdata')
+optdepends=(
+  'xdotool: paste from Clipboard History and Emoji'
+  'xfce4-session: Log Out, Restart and Shut Down in Xfce'
+  'xfce4-terminal: run shell commands in a terminal'
+  'xfconf: global hotkeys'
+  'picom: the frosted window with koi-compositor'
+)
+backup=('etc/xdg/autostart/org.koi.Launcher.autostart.desktop')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+# Built in CI from the checked-out tree; run updpkgsums before building
+# from the release tarball
+sha256sums=('SKIP')
+
+build() {
+  arch-meson "$pkgname-$pkgver" build
+  meson compile -C build
+}
+
+check() {
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}
