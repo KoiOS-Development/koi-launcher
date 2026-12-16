@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-/* What was used, how often: history_used (), history_boost () and
- * history_recent (), in a temporary $XDG_DATA_HOME. */
+/* What was used, how often: history_used (), history_boost (),
+ * history_recent () and history_prune (), in a temporary $XDG_DATA_HOME. */
 #include <glib/gstdio.h>
 #include "koi-launcher.h"
 
@@ -114,6 +114,59 @@ test_decay (void)
     g_free (path);
 }
 
+static gboolean
+not_gone (const gchar *id, gpointer gone)
+{
+    return g_strcmp0 (id, gone) != 0;
+}
+
+static gboolean
+all_there (const gchar *id, gpointer data)
+{
+    return TRUE;
+}
+
+/* Gone items go, then all but the 300 most recently used. */
+static void
+test_prune (void)
+{
+    gchar *path = history_path ();
+    gint64 now = g_get_real_time () / G_USEC_PER_SEC;
+    GString *text = g_string_new ("# not rewritten unless something goes\n");
+    g_string_append_printf (text, "[app:gone.desktop]\ncount=50\nlast=%" G_GINT64_FORMAT "\n", now);
+    for (int i = 0; i < 310; i++)
+        g_string_append_printf (text, "[app:%d.desktop]\ncount=1\nlast=%" G_GINT64_FORMAT "\n", i, now - i * 60);
+    g_assert_true (g_file_set_contents (path, text->str, -1, NULL));
+
+    /* Nothing gone and within the limit: the file stays as it was. */
+    History *h = history_new ();
+    g_assert_true (g_file_set_contents (path, "# not rewritten unless something goes\n[app:0.desktop]\ncount=1\n", -1, NULL));
+    History *small = history_new ();
+    history_prune (small, all_there, NULL);
+    gchar *contents = NULL;
+    g_assert_true (g_file_get_contents (path, &contents, NULL, NULL));
+    g_assert_true (g_str_has_prefix (contents, "# not rewritten"));
+    g_free (contents);
+
+    history_prune (h, not_gone, "app:gone.desktop");
+    g_assert_cmpfloat (history_boost (h, "app:gone.desktop"), ==, 0);
+    g_assert_cmpfloat (history_boost (h, "app:299.desktop"), >, 0);
+    g_assert_cmpfloat (history_boost (h, "app:300.desktop"), ==, 0);
+    gchar **all = history_recent (h, 1000, NULL, NULL);
+    g_assert_cmpuint (g_strv_length (all), ==, 300);
+    g_strfreev (all);
+
+    /* Saved. */
+    History *again = history_new ();
+    g_assert_cmpfloat (history_boost (again, "app:gone.desktop"), ==, 0);
+    g_assert_cmpfloat (history_boost (again, "app:0.desktop"), >, 0);
+    gchar **saved = history_recent (again, 1000, NULL, NULL);
+    g_assert_cmpuint (g_strv_length (saved), ==, 300);
+    g_strfreev (saved);
+    g_string_free (text, TRUE);
+    g_free (path);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -129,6 +182,7 @@ main (int argc, char **argv)
     g_test_add_func ("/history/used", test_used);
     g_test_add_func ("/history/ceiling", test_ceiling);
     g_test_add_func ("/history/decay", test_decay);
+    g_test_add_func ("/history/prune", test_prune);
     int status = g_test_run ();
 
     gchar *path = history_path ();

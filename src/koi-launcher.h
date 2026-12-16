@@ -239,6 +239,10 @@ gchar *config_label_of (const gchar *accel);       /* "Super+M" */
 typedef struct _History History;
 History *history_new (void);
 void history_used (History *h, const gchar *id);
+/* Forgets the ids exists () says are gone, then all but the most recently
+ * used few hundred; saves if anything went. */
+typedef gboolean (*HistoryExists) (const gchar *id, gpointer data);
+void history_prune (History *h, HistoryExists exists, gpointer data);
 /* 0..1: grows with use, halves after about two weeks without. */
 double history_boost (History *h, const gchar *id);
 /* The n ids with the highest boost; only those starting with only (or
