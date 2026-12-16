@@ -132,6 +132,9 @@ clip_entry_unref (gpointer p)
 #define MAX_ENTRIES 500
 /* Bigger copies are left out (a whole log file, say). */
 #define MAX_TEXT (256 * 1024)
+/* The text of all entries together, which history.ini holds and every copy
+ * rewrites: past it, the oldest unpinned entries go. */
+#define MAX_TOTAL_TEXT (2 * 1024 * 1024)
 
 typedef struct {
     GPtrArray *entries;          /* of ClipEntry, newest first */
@@ -139,6 +142,7 @@ typedef struct {
     GtkClipboard *clipboard;
     GHashTable *wm_classes;      /* lowercase WM_CLASS → desktop id, or NULL */
     guint pending;
+    guint clears;                /* times the history was cleared */
 } ClipboardHistory;
 
 static ClipboardHistory *instance = NULL;
@@ -328,22 +332,93 @@ add_text (ClipboardHistory *self, ClipKind kind, const gchar *text, const gchar 
     history_save (self);
 }
 
+/* Hashing and saving a copied image take a while (a 4K screenshot: about
+ * 30 ms and 200 ms or more), so a thread does them. It touches nothing but
+ * its ImageJob; the entries stay on the main thread. */
+typedef struct {
+    GdkPixbuf *pixbuf;
+    gchar *path;                 /* where to save it */
+    GHashTable *known;           /* hashes of the images held when copied */
+    ClipEntry *entry;            /* id, app and time; the rest when done */
+    guint clears;
+    gboolean saved;
+    GError *error;
+} ImageJob;
+
+static void
+image_job_free (ImageJob *job)
+{
+    g_object_unref (job->pixbuf);
+    g_free (job->path);
+    g_hash_table_unref (job->known);
+    clip_entry_unref (job->entry);
+    g_clear_error (&job->error);
+    g_free (job);
+}
+
+static void
+image_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
+{
+    ImageJob *job = data;
+    const guint8 *pixels = gdk_pixbuf_read_pixels (job->pixbuf);
+    gsize length = gdk_pixbuf_get_byte_length (job->pixbuf);
+    job->entry->hash = g_compute_checksum_for_data (G_CHECKSUM_SHA1, pixels, length);
+    /* Copied before: the main thread moves that one up. */
+    if (!g_hash_table_contains (job->known, job->entry->hash))
+        job->saved = gdk_pixbuf_save (job->pixbuf, job->path, "png", &job->error, NULL);
+    g_task_return_boolean (task, TRUE);
+}
+
+/* Newest first: where an entry copied at that time goes. */
+static guint
+position_for (ClipboardHistory *self, gint64 time)
+{
+    guint i = 0;
+    while (i < self->entries->len && ((ClipEntry *) g_ptr_array_index (self->entries, i))->time > time)
+        i++;
+    return i;
+}
+
+static void
+image_done (GObject *source, GAsyncResult *result, gpointer data)
+{
+    ClipboardHistory *self = instance;
+    ImageJob *job = g_task_get_task_data (G_TASK (result));
+    ClipEntry *e = job->entry;
+    if (job->error != NULL)
+        g_warning ("can't save copied image: %s", job->error->message);
+    /* Cleared since: it goes with the rest. */
+    gboolean wanted = job->clears == self->clears;
+    for (guint i = 0; wanted && i < self->entries->len; i++) {
+        ClipEntry *old = g_ptr_array_index (self->entries, i);
+        if (old->kind == CLIP_IMAGE && g_strcmp0 (old->hash, e->hash) == 0) {
+            move_to_top (self, i);
+            history_save (self);
+            wanted = FALSE;
+        }
+    }
+    if (wanted && job->saved) {
+        g_ptr_array_insert (self->entries, (gint) position_for (self, e->time), clip_entry_ref (e));
+        trim (self);
+        history_save (self);
+    } else if (job->saved) {
+        g_unlink (job->path);
+    }
+}
+
 static void
 add_image (ClipboardHistory *self, GdkPixbuf *pixbuf, const gchar *app)
 {
-    guint length;
-    const guint8 *pixels = gdk_pixbuf_get_pixels_with_length (pixbuf, &length);
-    gchar *hash = g_compute_checksum_for_data (G_CHECKSUM_SHA1, pixels, length);
+    ImageJob *job = g_new0 (ImageJob, 1);
+    job->pixbuf = g_object_ref (pixbuf);
+    job->known = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
     for (guint i = 0; i < self->entries->len; i++) {
         ClipEntry *old = g_ptr_array_index (self->entries, i);
-        if (old->kind == CLIP_IMAGE && g_strcmp0 (old->hash, hash) == 0) {
-            move_to_top (self, i);
-            history_save (self);
-            g_free (hash);
-            return;
-        }
+        if (old->kind == CLIP_IMAGE)
+            g_hash_table_add (job->known, g_strdup (old->hash));
     }
-    ClipEntry *e = clip_entry_new ();
+    job->clears = self->clears;
+    ClipEntry *e = job->entry = clip_entry_new ();
     e->id = new_id ();
     e->kind = CLIP_IMAGE;
     e->text = g_strconcat (e->id, ".png", NULL);
@@ -351,24 +426,15 @@ add_image (ClipboardHistory *self, GdkPixbuf *pixbuf, const gchar *app)
     e->time = now ();
     e->width = gdk_pixbuf_get_width (pixbuf);
     e->height = gdk_pixbuf_get_height (pixbuf);
-    e->hash = hash;
     e->folded = g_strdup ("image");
     gchar *images = g_build_filename (self->dir, "images", NULL);
     g_mkdir_with_parents (images, 0700);
     g_free (images);
-    gchar *path = image_path (self, e);
-    GError *err = NULL;
-    gboolean ok = gdk_pixbuf_save (pixbuf, path, "png", &err, NULL);
-    g_free (path);
-    if (!ok) {
-        g_warning ("can't save copied image: %s", err->message);
-        g_error_free (err);
-        clip_entry_unref (e);
-        return;
-    }
-    g_ptr_array_insert (self->entries, 0, e);
-    trim (self);
-    history_save (self);
+    job->path = image_path (self, e);
+    GTask *task = g_task_new (NULL, NULL, image_done, NULL);
+    g_task_set_task_data (task, job, (GDestroyNotify) image_job_free);
+    g_task_run_in_thread (task, image_thread);
+    g_object_unref (task);
 }
 
 static void
@@ -383,13 +449,34 @@ remove_at (ClipboardHistory *self, guint i)
     g_ptr_array_remove_index (self->entries, i);
 }
 
-/* Oldest unpinned entries go first. */
+static gsize
+total_text (ClipboardHistory *self)
+{
+    gsize total = 0;
+    for (guint i = 0; i < self->entries->len; i++) {
+        ClipEntry *e = g_ptr_array_index (self->entries, i);
+        if (e->kind != CLIP_IMAGE)
+            total += strlen (e->text);
+    }
+    return total;
+}
+
+/* Oldest unpinned entries go first; the newest stays. Too much text: only
+ * text goes, as an image holds none. */
 static void
 trim (ClipboardHistory *self)
 {
-    for (gint i = (gint) self->entries->len - 1; i >= 0 && self->entries->len > MAX_ENTRIES; i--)
-        if (!((ClipEntry *) g_ptr_array_index (self->entries, i))->pinned)
-            remove_at (self, i);
+    gsize total = total_text (self);
+    for (gint i = (gint) self->entries->len - 1;
+         i > 0 && (self->entries->len > MAX_ENTRIES || total > MAX_TOTAL_TEXT); i--) {
+        ClipEntry *e = g_ptr_array_index (self->entries, i);
+        gboolean image = e->kind == CLIP_IMAGE;
+        if (e->pinned || (image && self->entries->len <= MAX_ENTRIES))
+            continue;
+        if (!image)
+            total -= strlen (e->text);
+        remove_at (self, i);
+    }
 }
 
 static void
@@ -409,6 +496,7 @@ history_clear_unpinned (ClipboardHistory *self)
     for (gint i = (gint) self->entries->len - 1; i >= 0; i--)
         if (!((ClipEntry *) g_ptr_array_index (self->entries, i))->pinned)
             remove_at (self, i);
+    self->clears++;
     history_save (self);
 }
 
