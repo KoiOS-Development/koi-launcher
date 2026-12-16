@@ -35,3 +35,21 @@ appstreamcli = find_program('appstreamcli', required: false)
 if appstreamcli.found()
   test('metainfo', appstreamcli, args: ['validate', '--no-net', metainfo_file])
 endif
+
+# The man page names the version in meson.build, and has no troff errors
+test(
+  'man-page-version',
+  find_program('grep'),
+  args: ['-q', '^\\.TH .* "koi-launcher ' + meson.project_version() + '"', man_page],
+)
+man = find_program('man', required: false)
+if man.found()
+  test(
+    'man-page',
+    find_program('sh'),
+    args: [
+      '-c', 'out=$(LC_ALL=C.UTF-8 MANWIDTH=80 "$1" --warnings -E UTF-8 -l "$2" 2>&1 >/dev/null); [ -z "$out" ] || { echo "$out"; exit 1; }',
+      'sh', man, man_page,
+    ],
+  )
+endif
