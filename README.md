@@ -20,8 +20,8 @@ It also runs natively on Wayland compositors with layer-shell (niri, sway,
 `Mod+Space { spawn "koi-launcher"; }`.
 
 The Xephyr preview, the dependency checker and the generator of
-`data/symbols.tsv` live in `~/Codes/xfce-component-gallery/launcher/`
-(`build.sh`, `run.sh`, `tools/gen-symbols.py`); they build from this folder.
+`data/symbols.tsv` live in Ukay's xfce-component-gallery repo (`launcher/`)
+(`build.sh`, `run.sh`, `tools/gen-symbols.py`); they build from this repo.
 
 One instance per session (`org.koi.Launcher` on D-Bus): running the
 command again shows or hides the window. `--background` starts it hidden,
@@ -62,7 +62,7 @@ Optional:
 
 | Package | Why |
 | --- | --- |
-| `picom` (with [koi-compositor](../koi-compositor)) | the frosted, blurred window; without a compositor the window is opaque |
+| `picom` (with [koi-compositor](https://github.com/KoiOS-Development/koi-compositor)) | the frosted, blurred window; without a compositor the window is opaque |
 
 ## Using it
 
@@ -239,7 +239,7 @@ live when a compositor starts or stops:
 - koi-compositor's picom: `.frosted`, a see-through frame with no margin;
   the window sets `_KOI_EFFECTS` and `_KOI_CORNER_RADIUS` (the frame's CSS
   radius) and picom blurs behind it and draws the shadow
-  (`tool/koi-compositor`, Blur → Launcher).
+  (koi-compositor, Blur → Launcher).
 
 ## Next
 
