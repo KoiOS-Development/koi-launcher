@@ -14,7 +14,8 @@
 
 /* Emoji & Symbols. Emoji come from GTK's own data (the emoji chooser's
  * /org/gtk/libgtk/emoji/<lang>.data, already in memory), symbols from
- * data/symbols.tsv (made by gen-symbols.py in xfce-component-gallery/launcher/tools).
+ * data/symbols.tsv (generated from the Unicode Character Database; its
+ * generator is to come into this repo, see issue #15).
  *
  * Root search has a "Search Emoji & Symbols" command that opens this as a
  * grid; ":name" in root search lists matching emoji directly. */

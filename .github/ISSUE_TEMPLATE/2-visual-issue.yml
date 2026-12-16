@@ -1,0 +1,78 @@
+name: Visual or layout issue
+description: Something looks wrong or breaks with a theme
+labels: [design]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Koi Launcher follows your GTK and icon theme, so the theme and font matter
+        for almost every visual report. Screenshots are required.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the [existing issues](https://github.com/KoiOS-Development/koi-launcher/issues?q=is%3Aissue) and this has not been reported.
+          required: true
+        - label: I am on the latest release, or I built the latest `main`.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What looks wrong?
+      description: For example spacing, sizes, colours, corners, clipped text or the shadow.
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: Screenshot
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: How it should look
+      description: A mockup or a screenshot of how it should look, if you have one.
+
+  - type: input
+    id: themes
+    attributes:
+      label: GTK theme and icon theme
+      placeholder: Adwaita-dark, Papirus-Dark
+    validations:
+      required: true
+
+  - type: input
+    id: font
+    attributes:
+      label: Font, font size and display scaling
+      placeholder: Noto Sans 10, 100%
+    validations:
+      required: true
+
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session and compositor
+      options:
+        - X11, xfwm4 compositor
+        - X11, koi-compositor (picom)
+        - X11, other picom
+        - X11, no compositor
+        - Wayland (niri, sway or another layer-shell compositor)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Koi Launcher version and distribution
+      placeholder: 0.1.0, Debian 13
+    validations:
+      required: true

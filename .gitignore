@@ -1,1 +1,19 @@
-build/
+# Build trees
+/build*/
+/_build/
+/obj-*/
+compile_commands.json
+
+# Packaging: the Debian build copies packaging/debian here
+/debian/
+/out/
+*.deb
+*.rpm
+*.pkg.tar.zst
+
+# Editors
+*.swp
+*~
+.vscode/
+.idea/
+.cache/
