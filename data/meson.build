@@ -15,6 +15,17 @@ desktop_file = configure_file(
   install_dir: datadir / 'applications',
 )
 
+# Started hidden at login, so the first toggle is instant and Clipboard
+# History records the whole session. Xfce only: hotkeys and the clipboard
+# watcher need Xfce on X11.
+autostart_file = configure_file(
+  input: 'org.koi.Launcher.autostart.desktop.in',
+  output: 'org.koi.Launcher.autostart.desktop',
+  configuration: {'BINDIR': bindir},
+  install: true,
+  install_dir: get_option('sysconfdir') / 'xdg' / 'autostart',
+)
+
 # The app icon: dark is the default; the light one is installed beside it
 # for a desktop file or theme that wants it.
 install_data(

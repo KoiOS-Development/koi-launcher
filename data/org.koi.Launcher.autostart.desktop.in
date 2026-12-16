@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Launcher
+Comment=Keep the launcher ready and record Clipboard History
+Exec=@BINDIR@/koi-launcher --background
+Icon=org.koi.Launcher
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;

@@ -18,4 +18,5 @@ endforeach
 desktop_file_validate = find_program('desktop-file-validate', required: false)
 if desktop_file_validate.found()
   test('desktop-file', desktop_file_validate, args: [desktop_file])
+  test('autostart-file', desktop_file_validate, args: [autostart_file])
 endif
