@@ -1,3 +1,17 @@
+/*
+ * Copyright (C) 2026 Fahim Abrar Saikat
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
 /* Date maths: dates_evaluate (). Run with LC_ALL=C.UTF-8 and TZ=UTC
  * (tests/meson.build), so names are English and days are 24 hours.
  * Answers that depend on today are checked against GLib's own sums. */

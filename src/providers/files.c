@@ -1,3 +1,17 @@
+/*
+ * Copyright (C) 2026 Ukay Khing Marma
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
 /* File Search: the launcher's own index of the home folder, kept in
  * memory. A thread walks the tree (skipping hidden folders and build
  * clutter); file monitors on every indexed folder schedule a new walk
