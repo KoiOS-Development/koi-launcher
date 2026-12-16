@@ -1766,10 +1766,23 @@ on_button (GtkWidget *window, GdkEventButton *e, Launcher *l)
     return FALSE;
 }
 
+/* A menu of the launcher's own (the filter dropdown, the search field's
+ * context menu) takes the keyboard while it is open: the focus hasn't
+ * left the launcher. */
+static gboolean
+own_menu_open (Launcher *l)
+{
+    GtkWidget *grab = gtk_grab_get_current ();
+    if (grab == NULL || !GTK_IS_MENU (grab))
+        return FALSE;
+    GtkWidget *attached = gtk_menu_get_attach_widget (GTK_MENU (grab));
+    return attached != NULL && gtk_widget_get_toplevel (attached) == l->window;
+}
+
 static gboolean
 on_focus_out (GtkWidget *window, GdkEventFocus *e, Launcher *l)
 {
-    if (!l->layer_shell)
+    if (!l->layer_shell && !own_menu_open (l))
         hide_launcher (l);
     return FALSE;
 }
