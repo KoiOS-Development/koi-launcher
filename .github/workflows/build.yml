@@ -36,6 +36,7 @@ jobs:
               dnf install -y gcc meson ninja-build
               glib2-devel gtk3-devel gtk-layer-shell-devel
               appstream desktop-file-utils man-db tzdata
+              util-linux
           - name: Arch Linux
             image: archlinux:latest
             install: >-
