@@ -25,8 +25,13 @@
   <a href="#styling">Styling</a> ·
   <a href="#providers">Providers</a> ·
   <a href="#limitations">Limitations</a> ·
+  <a href="#about-the-code">About the code</a> ·
   <a href="#contributing">Contributing</a>
 </p>
+
+> [!WARNING]
+> **This project is AI-assisted.** The majority of the code was written by AI,
+> directed and tested by the authors. See [About the code](#about-the-code).
 
 ## Why this exists
 
@@ -383,6 +388,32 @@ results below 40% of the best match are dropped.
 If one of these matters to you,
 [open a feature request](https://github.com/KoiOS-Development/koi-launcher/issues/new/choose)
 so we know what to do first.
+
+## About the code
+
+Koi Launcher is AI-assisted. It was written with
+[Claude](https://claude.ai) and directed, reviewed and tested by us. We
+decided what it does and how it should look, checked each change before
+merging it, and sent back what didn't work. Every change now goes through
+its own issue and pull request, so the history shows how it was built.
+
+How it is checked today:
+
+- CI builds the launcher with warnings as errors and runs the tests on
+  Debian 13, Ubuntu 24.04, Fedora and Arch, then builds the .deb, .rpm and
+  Arch packages and install-tests each of them.
+- The tests cover the fuzzy ranking, the calculator, units and dates
+  (including daylight saving changes), the history, the text helpers, and
+  the desktop file, autostart file, AppStream metadata and man page.
+- Before 0.1.0, the launcher went through AddressSanitizer, LeakSanitizer,
+  valgrind, GCC's static analyzer, clang's static analyzer and cppcheck,
+  with a scripted session through every part of the launcher on a virtual
+  screen. Nothing leaked from the launcher's own code. A second script
+  created, renamed, moved, trashed and deleted files in a test home to check
+  that File Search keeps up.
+
+If you find something wrong in the code, please say so in an issue. It gets
+the same attention as any other bug.
 
 ## Contributing
 
