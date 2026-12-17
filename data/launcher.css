@@ -1,5 +1,5 @@
 /* koi-launcher's look, loaded above the GTK theme. Colours come from
- * the theme (@theme_*), so it follows Zinc / Bohurupi; the shapes follow
+ * the theme (@theme_*), so it follows any GTK theme; the shapes follow
  * shadcn's Command component (cmdk). Override anything in
  * ~/.config/koi-launcher/gtk.css (reloads on save). Structure is in
  * src/window.c. No corner radius here: they come from the GTK theme
